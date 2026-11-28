@@ -35,11 +35,6 @@ String _generatePatientCode() {
   return 'MBM-$digits';
 }
 
-String _generateActivationCode() {
-  final rand = Random();
-  return (10000 + rand.nextInt(90000)).toString();
-}
-
 String _formatTime(TimeOfDay t) {
   final h = t.hour.toString().padLeft(2, '0');
   final m = t.minute.toString().padLeft(2, '0');
@@ -79,8 +74,9 @@ class _RegisterPatientScreenState extends State<RegisterPatientScreen> {
   final List<_MedicationEntry> _medications = [_MedicationEntry()];
   final _step2Key = GlobalKey<FormState>();
 
-  // Preview code shown in step 4; replaced with the Firestore-validated code
-  // returned by the repository after "Register Patient" succeeds.
+  // The patient's activation code. Empty until "Register Patient" succeeds:
+  // the real code is generated and checked for uniqueness by
+  // PatientMgmtRepository, so there is nothing truthful to show before then.
   String _activationCode = '';
   bool _isSaving = false;
 
@@ -90,7 +86,6 @@ class _RegisterPatientScreenState extends State<RegisterPatientScreen> {
   void initState() {
     super.initState();
     _patientCodeCtrl.text = _generatePatientCode();
-    _activationCode = _generateActivationCode(); // preview; replaced on save
   }
 
   @override
@@ -970,136 +965,6 @@ class _RegisterPatientScreenState extends State<RegisterPatientScreen> {
               times,
             );
           }).toList(),
-        ),
-        const SizedBox(height: 20),
-
-        // Activation code preview
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [kP2, kP3],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: kP2.withValues(alpha: 0.3),
-                blurRadius: 12,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.key_rounded,
-                        color: Colors.white, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.patientActivationCode,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                        Text(
-                          l10n.activationCodeHint,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: Colors.white70,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              // Code display
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: _activationCode.split('').map((digit) {
-                    return Container(
-                      width: 48,
-                      height: 58,
-                      margin: const EdgeInsets.symmetric(horizontal: 5),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.3)),
-                      ),
-                      child: Center(
-                        child: Text(
-                          digit,
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                            letterSpacing: 0,
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              GestureDetector(
-                onTap: () {
-                  Clipboard.setData(
-                      ClipboardData(text: _activationCode));
-                  _showSnack(l10n.codeCopied);
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 20, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.3)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.copy_rounded,
-                          color: Colors.white70, size: 14),
-                      const SizedBox(width: 6),
-                      Text(
-                        l10n.copyCode,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ],
     ),

@@ -300,6 +300,12 @@ class AdherenceLogsDao extends DatabaseAccessor<AppDatabase>
 
   /// Fetch all unsynced logs — called by sync_service.dart when
   /// connectivity is restored to build the upload queue.
+  /// Fetch a log by its Firestore document id — see
+  /// [PatientsDao.getPatientByRemoteId].
+  Future<AdherenceLog?> getLogByRemoteId(String remoteId) =>
+      (select(adherenceLogs)..where((l) => l.remoteId.equals(remoteId)))
+          .getSingleOrNull();
+
   Future<List<AdherenceLog>> getUnsyncedLogs() =>
       (select(adherenceLogs)..where((l) => l.isSynced.equals(false))).get();
 
@@ -345,6 +351,12 @@ class AdherenceLogsDao extends DatabaseAccessor<AppDatabase>
   );
 
   /// Mark a log as synced after successful backend upload.
+  /// Record the Firestore document id for a log, without touching
+  /// `updatedAt` — see [PatientsDao.setRemoteId].
+  Future<int> setRemoteId(int id, String remoteId) =>
+      (update(adherenceLogs)..where((l) => l.id.equals(id)))
+          .write(AdherenceLogsCompanion(remoteId: Value(remoteId)));
+
   Future<int> markAsSynced(int id) => updateLogFields(
     id,
     AdherenceLogsCompanion(

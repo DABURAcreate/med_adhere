@@ -75,6 +75,16 @@ class Patients extends Table {
   // Clinic name — set when a worker registers the patient; used for filtering.
   TextColumn get clinicName => text().named('clinic_name').nullable()();
 
+  // Firestore document id for this row, or null if it has never been pushed
+  // and was not pulled from another device.
+  //
+  // Local ids are per-device autoincrement values, so they cannot identify a
+  // row across devices: patient 3 on one worker's phone is a different person
+  // from patient 3 on another's. This is the stable identity used to decide
+  // whether an incoming document is an update to a row already held or a row
+  // that must be inserted.
+  TextColumn get remoteId => text().named('remote_id').nullable()();
+
   // Whether the patient record has been synced to the backend
   BoolColumn get isSynced =>
       boolean().named('is_synced').withDefault(const Constant(false))();

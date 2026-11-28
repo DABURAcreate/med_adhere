@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,12 +10,14 @@ import 'core/database/app_database.dart';
 import 'core/network/connectivity_service.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/security/auth_service.dart';
+import 'core/sync/clinic_sync_controller.dart';
 import 'core/sync/sync_service.dart';
 import 'core/utils/constants.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/caregiver/data/caregiver_repository.dart';
 import 'features/dashboard/data/dashboard_repository.dart';
 import 'features/patient/data/adherence_repository.dart';
+import 'features/patient/data/dose_window_monitor.dart';
 import 'features/patient/data/patient_repository.dart';
 import 'features/patient_management/data/patient_mgmt_repository.dart';
 import 'features/reminders/data/reminder_repository.dart';
@@ -40,21 +44,43 @@ Future<void> main() async {
     logsDao: db.adherenceLogsDao,
     patientsDao: db.patientsDao,
   );
-  final syncService = SyncService(db: db);
+  // Connectivity is handed in so a sync can skip quietly when the device is
+  // offline, rather than waiting on a Firestore timeout. recalculateRisk is
+  // the hook SyncService uses after a pull brings down dose logs this device
+  // had not seen — the risk summary on a patient row is a cache of their
+  // history, and a stale one is what the dashboard would otherwise triage on.
+  final syncService = SyncService(
+    db: db,
+    connectivity: connectivity,
+    recalculateRisk: (patientId) => riskEngine.calculate(patientId),
+  );
+
+  // Built before the repositories so PatientMgmtRepository can enforce the
+  // worker-only rule on destructive operations.
+  final session = SessionProvider();
 
   final patientRepo = PatientRepository(db: db);
-  final adherenceRepo = AdherenceRepository(db: db, riskEngine: riskEngine);
+  // syncService is injected so a logged dose is pushed as soon as it happens,
+  // instead of waiting for the device to go offline and back online.
+  final adherenceRepo = AdherenceRepository(
+    db: db,
+    riskEngine: riskEngine,
+    sync: syncService,
+  );
   final dashboardRepo = DashboardRepository(db: db);
   final authRepo = AuthRepository(db: db, connectivity: connectivity);
-  final patientMgmtRepo = PatientMgmtRepository(db: db);
+  final patientMgmtRepo = PatientMgmtRepository(db: db, session: session);
   final reportRepo = ReportRepository(db: db);
   final reminderRepo = ReminderRepository(db: db);
   final caregiverRepo = CaregiverRepository(db: db);
+  final doseWindowMonitor = DoseWindowMonitor(adherence: adherenceRepo);
+  final clinicSync =
+      ClinicSyncController(sync: syncService, session: session);
 
   // Restore previous session if one was saved on disk.
-  final session = SessionProvider();
   final savedSession = await AuthService.loadSession();
   int? restoredPatientId;
+  bool restoredWorker = false;
   if (savedSession != null) {
     if (savedSession.role == 'patient' && savedSession.patientId != null) {
       final patient =
@@ -74,15 +100,31 @@ Future<void> main() async {
         clinicName: savedSession.workerClinicName,
         fullName: savedSession.workerFullName,
       );
+      restoredWorker = true;
     }
   }
 
   _listenAndSync(connectivity, syncService);
 
-  // Auto-mark past doses before the UI starts so the home screen shows
-  // correct missed counts immediately on app open.
+  // Nothing may wait for a connectivity transition to move data: on a device
+  // that is already online and stays that way, that event never arrives.
+  // Neither call is awaited — the first frame must not block on the network.
+  if (restoredWorker) {
+    // Pushes this worker's queued work, then pulls their whole clinic. The
+    // screens render the pull's progress themselves.
+    clinicSync.start();
+  } else {
+    // A patient, or nobody signed in yet: push whatever is queued and take
+    // down anything that changed while the app was shut.
+    unawaited(syncService.sync());
+  }
+
+  // Close any dose windows that elapsed while the app was shut, before the
+  // UI starts, so the home screen shows correct missed counts immediately.
+  // start() runs a pass right away and then keeps checking on a timer, so a
+  // window closing mid-session is caught without a restart.
   if (restoredPatientId != null) {
-    adherenceRepo.autoMarkPastDoses(restoredPatientId);
+    doseWindowMonitor.start(restoredPatientId);
   }
 
   runApp(
@@ -100,6 +142,8 @@ Future<void> main() async {
         Provider<ReportRepository>.value(value: reportRepo),
         Provider<ReminderRepository>.value(value: reminderRepo),
         Provider<CaregiverRepository>.value(value: caregiverRepo),
+        Provider<DoseWindowMonitor>.value(value: doseWindowMonitor),
+        ChangeNotifierProvider.value(value: clinicSync),
         ChangeNotifierProvider.value(value: session),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
       ],

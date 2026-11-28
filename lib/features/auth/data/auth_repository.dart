@@ -180,6 +180,9 @@ class AuthRepository {
           patientId: Value(localPatientId),
           medicationId: Value(newMedId),
           scheduledTime: Value(d['scheduledTime'] as String? ?? '08:00'),
+          graceMinutes: Value(
+            d['graceMinutes'] as int? ?? kDefaultGraceMinutes,
+          ),
           deliveryChannel: Value(d['deliveryChannel'] as String? ?? 'push'),
           isActive: Value(d['isActive'] as bool? ?? true),
           isSynced: const Value(true),
@@ -485,18 +488,48 @@ class AuthRepository {
       }
 
       final pinHash = AuthService.hashPin(pin);
+      // Normalised once: the Firestore doc, the local cache, the saved session
+      // and the returned result must all carry the identical string, since the
+      // patient list filters on it.
+      final resolvedClinic = (clinicName == null || clinicName.trim().isEmpty)
+          ? null
+          : clinicName.trim();
+
       final docRef = await fs.collection(kColWorkers).add({
         'fullName': fullName.trim(),
         'staffNumber': staffNumber.trim(),
-        if (clinicName != null && clinicName.trim().isNotEmpty)
-          'clinicName': clinicName.trim(),
+        'clinicName': ?resolvedClinic,
         'pinHash': pinHash,
         'role': 'worker',
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
-      return AuthSuccess(role: AuthRole.worker, userId: docRef.id);
+      // Cache the credentials and persist the session exactly as the login
+      // path does. Without this a freshly registered worker has no local
+      // record of themselves: the next launch finds no saved session, offline
+      // login misses the cache, and once they log back in through Firestore
+      // their clinic name has to be re-derived — which is how a worker ends
+      // up filtering their patient list by a different clinic than the one
+      // their patients were registered under.
+      await AuthService.cacheWorker(
+        workerId: docRef.id,
+        pinHash: pinHash,
+        fullName: fullName.trim(),
+        clinicName: resolvedClinic,
+      );
+      await AuthService.saveSession(
+        workerId: docRef.id,
+        workerClinicName: resolvedClinic,
+        workerFullName: fullName.trim(),
+      );
+
+      return AuthSuccess(
+        role: AuthRole.worker,
+        userId: docRef.id,
+        workerClinicName: resolvedClinic,
+        workerFullName: fullName.trim(),
+      );
     } catch (e) {
       return AuthFailure('Registration failed: $e');
     }

@@ -13,9 +13,13 @@ class DashboardRepository {
   // ── Clinic-filtered streams ────────────────────────────────────────────────
 
   /// Live stream of patients for the given clinic (or all patients when null).
+  ///
+  /// Clinic matching is inclusive — see `PatientsDao._inClinic`. Patients
+  /// registered before `clinic_name` existed, or by a worker with no clinic
+  /// set, carry a null clinic and must still appear in their worker's list.
   Stream<List<Patient>> watchClinicPatients({String? clinicName}) {
-    if (clinicName != null && clinicName.isNotEmpty) {
-      return _db.patientsDao.watchPatientsByClinic(clinicName);
+    if (clinicName != null && clinicName.trim().isNotEmpty) {
+      return _db.patientsDao.watchPatientsForClinic(clinicName);
     }
     return _db.patientsDao.watchAllPatients();
   }
@@ -73,8 +77,8 @@ class DashboardRepository {
   Future<List<Patient>> getAllPatients() => _db.patientsDao.getAllPatients();
 
   Future<List<Patient>> getClinicPatients({String? clinicName}) {
-    if (clinicName != null && clinicName.isNotEmpty) {
-      return _db.patientsDao.getPatientsByClinic(clinicName);
+    if (clinicName != null && clinicName.trim().isNotEmpty) {
+      return _db.patientsDao.getPatientsForClinic(clinicName);
     }
     return _db.patientsDao.getAllPatients();
   }

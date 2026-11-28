@@ -6,6 +6,7 @@ import 'package:mzansi_meds_reminder/l10n/app_localizations.dart';
 import '../../../app/router.dart';
 import '../../../core/security/auth_service.dart';
 import '../../../providers/session_provider.dart';
+import '../data/dose_window_monitor.dart';
 
 class MainScaffold extends StatelessWidget {
   final String title;
@@ -20,6 +21,9 @@ class MainScaffold extends StatelessWidget {
   });
 
   Future<void> _logout(BuildContext context) async {
+    // Stop watching dose windows before the session goes away, so the timer
+    // does not keep auto-marking for a patient who has signed out.
+    context.read<DoseWindowMonitor>().stop();
     await AuthService.clearSession();
     if (!context.mounted) return;
     context.read<SessionProvider>().signOut();
@@ -36,36 +40,46 @@ class MainScaffold extends StatelessWidget {
         centerTitle: false,
         toolbarHeight: 90,
         automaticallyImplyLeading: false,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset(
-              "assets/images/LOGO.png",
-              fit: BoxFit.contain,
-              height: 70,
-            ),
-            const SizedBox(width: 8),
-            const Text.rich(
-              TextSpan(
-                text: 'Med',
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF165B9E),
-                ),
-                children: [
-                  TextSpan(
-                    text: 'Adhere',
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1A7E95),
-                    ),
-                  ),
-                ],
+        // The lockup is a 70px logo beside a 32px wordmark — about 272px wide
+        // — and the logout button takes its own width out of the bar. On a
+        // 360px phone that came to a little more than the title had, and the
+        // wordmark was clipped on the right. Scaling keeps the lockup exactly
+        // as drawn wherever it fits, and gives way by a fraction of a percent
+        // where it does not, rather than cutting the brand off.
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(
+                "assets/images/LOGO.png",
+                fit: BoxFit.contain,
+                height: 70,
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              const Text.rich(
+                TextSpan(
+                  text: 'Med',
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF165B9E),
+                  ),
+                  children: [
+                    TextSpan(
+                      text: 'Adhere',
+                      style: TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1A7E95),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           IconButton(

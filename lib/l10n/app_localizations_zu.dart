@@ -503,13 +503,6 @@ class AppLocalizationsZu extends AppLocalizations {
   String get summaryFullName => 'Igama Eligcwele';
 
   @override
-  String get patientActivationCode => 'Ikhodi Yokusebenzisa Komntu Ogulayo';
-
-  @override
-  String get activationCodeHint =>
-      'Nika umuntu ogulayo leli khodi ukuze asebenzise i-akhawunti yakhe';
-
-  @override
   String get copyCode => 'Kopisha Ikhodi';
 
   @override
@@ -538,9 +531,6 @@ class AppLocalizationsZu extends AppLocalizations {
   String registrationFailed(String error) {
     return 'Ukubhalisa kwehlulekile: $error';
   }
-
-  @override
-  String get codeCopied => 'Ikhodi ikopishiwe ku-clipboard';
 
   @override
   String get activationCodeCopied => 'Ikhodi yokusebenzisa ikopishiwe';
@@ -1012,19 +1002,135 @@ class AppLocalizationsZu extends AppLocalizations {
   String get navWorkerRegister => 'BHALISA';
 
   @override
-  String get scheduledLabel => 'Amiselwe: ';
-
-  @override
   String get loggedAtLabel => 'Irekhodi ngo: ';
 
   @override
   String get takenButton => 'ITHATHIWE';
 
   @override
-  String get missedButton => 'INGENZIWA';
+  String get skipped => 'Iyekiwe';
 
   @override
-  String get statusOverdue => 'Isikhathi Sidlule';
+  String get statusLate => 'Late';
+
+  @override
+  String get statusClosingSoon => 'Closing soon';
+
+  @override
+  String get doseWindowLabel => 'Window: ';
+
+  @override
+  String doseWindowRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String get windowClosed => 'Window closed — marked missed automatically';
+
+  @override
+  String windowClosedAt(String time) {
+    return 'Window closed at $time — marked missed automatically';
+  }
+
+  @override
+  String get deletePatient => 'Delete patient';
+
+  @override
+  String get deletePatientTitle => 'Delete patient?';
+
+  @override
+  String deletePatientWarning(String name) {
+    return 'This permanently deletes $name and their entire dose history — every medication, reminder and adherence record. This cannot be undone.';
+  }
+
+  @override
+  String get deletePatientContinue => 'Continue';
+
+  @override
+  String get deletePatientConfirmTitle => 'Are you certain?';
+
+  @override
+  String deletePatientConfirmWarning(String name) {
+    return 'Tap Delete to remove $name for good. Their adherence history cannot be recovered afterwards.';
+  }
+
+  @override
+  String get deletePatientConfirmAction => 'Delete';
+
+  @override
+  String patientDeleted(String name) {
+    return '$name was deleted.';
+  }
+
+  @override
+  String patientDeletedQueued(String name) {
+    return '$name was deleted. Cloud records will be removed when you are back online.';
+  }
+
+  @override
+  String patientDeleteFailed(String error) {
+    return 'Could not delete patient: $error';
+  }
+
+  @override
+  String get deletePatientHint => 'Long press a patient to delete';
+
+  @override
+  String get clinicSyncSyncing => 'Updating clinic data…';
+
+  @override
+  String get clinicSyncLoadingPatients => 'Loading your clinic\'s patients…';
+
+  @override
+  String clinicSyncLastSynced(String time) {
+    return 'Clinic data updated $time';
+  }
+
+  @override
+  String get clinicSyncNever => 'Clinic data not downloaded yet';
+
+  @override
+  String get clinicSyncOffline => 'Offline — showing saved clinic data';
+
+  @override
+  String get clinicSyncFailed =>
+      'Could not reach the clinic records. Pull down to retry.';
+
+  @override
+  String get clinicSyncNoClinic =>
+      'No clinic is set on your worker profile, so only patients registered on this device can be shown.';
+
+  @override
+  String get clinicSyncUnavailable =>
+      'Clinic sync is unavailable in this build.';
+
+  @override
+  String get clinicSyncRefreshHint => 'Pull down to refresh';
+
+  @override
+  String get noPatientsForClinic => 'No patients at this clinic yet';
+
+  @override
+  String get noPatientsForClinicSubtitle =>
+      'The clinic records downloaded successfully and contain no patients. Register one, or pull down to check again.';
+
+  @override
+  String get clinicSyncedJustNow => 'just now';
+
+  @override
+  String clinicSyncedTodayAt(String time) {
+    return 'today at $time';
+  }
+
+  @override
+  String clinicSyncedYesterdayAt(String time) {
+    return 'yesterday at $time';
+  }
+
+  @override
+  String clinicSyncedOnDate(String date) {
+    return 'on $date';
+  }
 
   @override
   String get logoutTooltip => 'Phuma';

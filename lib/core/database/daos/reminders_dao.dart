@@ -97,6 +97,12 @@ class RemindersDao extends DatabaseAccessor<AppDatabase>
           .get();
 
   /// Fetch all unsynced reminders — called by sync_service.dart.
+  /// Fetch a reminder by its Firestore document id — see
+  /// [PatientsDao.getPatientByRemoteId].
+  Future<Reminder?> getReminderByRemoteId(String remoteId) =>
+      (select(reminders)..where((r) => r.remoteId.equals(remoteId)))
+          .getSingleOrNull();
+
   Future<List<Reminder>> getUnsyncedReminders() =>
       (select(reminders)..where((r) => r.isSynced.equals(false))).get();
 
@@ -167,6 +173,12 @@ class RemindersDao extends DatabaseAccessor<AppDatabase>
   );
 
   /// Mark a reminder as synced after backend upload.
+  /// Record the Firestore document id for a reminder, without touching
+  /// `updatedAt` — see [PatientsDao.setRemoteId].
+  Future<int> setRemoteId(int id, String remoteId) =>
+      (update(reminders)..where((r) => r.id.equals(id)))
+          .write(RemindersCompanion(remoteId: Value(remoteId)));
+
   Future<int> markAsSynced(int id) => updateReminderFields(
     id,
     RemindersCompanion(

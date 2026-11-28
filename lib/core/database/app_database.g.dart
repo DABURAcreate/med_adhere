@@ -249,6 +249,17 @@ class $PatientsTable extends Patients with TableInfo<$PatientsTable, Patient> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isSyncedMeta = const VerificationMeta(
     'isSynced',
   );
@@ -311,6 +322,7 @@ class $PatientsTable extends Patients with TableInfo<$PatientsTable, Patient> {
     missedDoses30Days,
     lastAdherenceLogAt,
     clinicName,
+    remoteId,
     isSynced,
     createdAt,
     updatedAt,
@@ -498,6 +510,12 @@ class $PatientsTable extends Patients with TableInfo<$PatientsTable, Patient> {
         clinicName.isAcceptableOrUnknown(data['clinic_name']!, _clinicNameMeta),
       );
     }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
     if (data.containsKey('is_synced')) {
       context.handle(
         _isSyncedMeta,
@@ -609,6 +627,10 @@ class $PatientsTable extends Patients with TableInfo<$PatientsTable, Patient> {
         DriftSqlType.string,
         data['${effectivePrefix}clinic_name'],
       ),
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
       isSynced: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_synced'],
@@ -652,6 +674,7 @@ class Patient extends DataClass implements Insertable<Patient> {
   final int? missedDoses30Days;
   final DateTime? lastAdherenceLogAt;
   final String? clinicName;
+  final String? remoteId;
   final bool isSynced;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -677,6 +700,7 @@ class Patient extends DataClass implements Insertable<Patient> {
     this.missedDoses30Days,
     this.lastAdherenceLogAt,
     this.clinicName,
+    this.remoteId,
     required this.isSynced,
     required this.createdAt,
     required this.updatedAt,
@@ -728,6 +752,9 @@ class Patient extends DataClass implements Insertable<Patient> {
     }
     if (!nullToAbsent || clinicName != null) {
       map['clinic_name'] = Variable<String>(clinicName);
+    }
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
     }
     map['is_synced'] = Variable<bool>(isSynced);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -781,6 +808,9 @@ class Patient extends DataClass implements Insertable<Patient> {
       clinicName: clinicName == null && nullToAbsent
           ? const Value.absent()
           : Value(clinicName),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
       isSynced: Value(isSynced),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -820,6 +850,7 @@ class Patient extends DataClass implements Insertable<Patient> {
         json['lastAdherenceLogAt'],
       ),
       clinicName: serializer.fromJson<String?>(json['clinicName']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
       isSynced: serializer.fromJson<bool>(json['isSynced']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -854,6 +885,7 @@ class Patient extends DataClass implements Insertable<Patient> {
       'missedDoses30Days': serializer.toJson<int?>(missedDoses30Days),
       'lastAdherenceLogAt': serializer.toJson<DateTime?>(lastAdherenceLogAt),
       'clinicName': serializer.toJson<String?>(clinicName),
+      'remoteId': serializer.toJson<String?>(remoteId),
       'isSynced': serializer.toJson<bool>(isSynced),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -882,6 +914,7 @@ class Patient extends DataClass implements Insertable<Patient> {
     Value<int?> missedDoses30Days = const Value.absent(),
     Value<DateTime?> lastAdherenceLogAt = const Value.absent(),
     Value<String?> clinicName = const Value.absent(),
+    Value<String?> remoteId = const Value.absent(),
     bool? isSynced,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -921,6 +954,7 @@ class Patient extends DataClass implements Insertable<Patient> {
         ? lastAdherenceLogAt.value
         : this.lastAdherenceLogAt,
     clinicName: clinicName.present ? clinicName.value : this.clinicName,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
     isSynced: isSynced ?? this.isSynced,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -976,6 +1010,7 @@ class Patient extends DataClass implements Insertable<Patient> {
       clinicName: data.clinicName.present
           ? data.clinicName.value
           : this.clinicName,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
       isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -1006,6 +1041,7 @@ class Patient extends DataClass implements Insertable<Patient> {
           ..write('missedDoses30Days: $missedDoses30Days, ')
           ..write('lastAdherenceLogAt: $lastAdherenceLogAt, ')
           ..write('clinicName: $clinicName, ')
+          ..write('remoteId: $remoteId, ')
           ..write('isSynced: $isSynced, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -1036,6 +1072,7 @@ class Patient extends DataClass implements Insertable<Patient> {
     missedDoses30Days,
     lastAdherenceLogAt,
     clinicName,
+    remoteId,
     isSynced,
     createdAt,
     updatedAt,
@@ -1065,6 +1102,7 @@ class Patient extends DataClass implements Insertable<Patient> {
           other.missedDoses30Days == this.missedDoses30Days &&
           other.lastAdherenceLogAt == this.lastAdherenceLogAt &&
           other.clinicName == this.clinicName &&
+          other.remoteId == this.remoteId &&
           other.isSynced == this.isSynced &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -1092,6 +1130,7 @@ class PatientsCompanion extends UpdateCompanion<Patient> {
   final Value<int?> missedDoses30Days;
   final Value<DateTime?> lastAdherenceLogAt;
   final Value<String?> clinicName;
+  final Value<String?> remoteId;
   final Value<bool> isSynced;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -1117,6 +1156,7 @@ class PatientsCompanion extends UpdateCompanion<Patient> {
     this.missedDoses30Days = const Value.absent(),
     this.lastAdherenceLogAt = const Value.absent(),
     this.clinicName = const Value.absent(),
+    this.remoteId = const Value.absent(),
     this.isSynced = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -1143,6 +1183,7 @@ class PatientsCompanion extends UpdateCompanion<Patient> {
     this.missedDoses30Days = const Value.absent(),
     this.lastAdherenceLogAt = const Value.absent(),
     this.clinicName = const Value.absent(),
+    this.remoteId = const Value.absent(),
     this.isSynced = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -1174,6 +1215,7 @@ class PatientsCompanion extends UpdateCompanion<Patient> {
     Expression<int>? missedDoses30Days,
     Expression<DateTime>? lastAdherenceLogAt,
     Expression<String>? clinicName,
+    Expression<String>? remoteId,
     Expression<bool>? isSynced,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -1203,6 +1245,7 @@ class PatientsCompanion extends UpdateCompanion<Patient> {
       if (lastAdherenceLogAt != null)
         'last_adherence_log_at': lastAdherenceLogAt,
       if (clinicName != null) 'clinic_name': clinicName,
+      if (remoteId != null) 'remote_id': remoteId,
       if (isSynced != null) 'is_synced': isSynced,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -1231,6 +1274,7 @@ class PatientsCompanion extends UpdateCompanion<Patient> {
     Value<int?>? missedDoses30Days,
     Value<DateTime?>? lastAdherenceLogAt,
     Value<String?>? clinicName,
+    Value<String?>? remoteId,
     Value<bool>? isSynced,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -1259,6 +1303,7 @@ class PatientsCompanion extends UpdateCompanion<Patient> {
       missedDoses30Days: missedDoses30Days ?? this.missedDoses30Days,
       lastAdherenceLogAt: lastAdherenceLogAt ?? this.lastAdherenceLogAt,
       clinicName: clinicName ?? this.clinicName,
+      remoteId: remoteId ?? this.remoteId,
       isSynced: isSynced ?? this.isSynced,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -1337,6 +1382,9 @@ class PatientsCompanion extends UpdateCompanion<Patient> {
     if (clinicName.present) {
       map['clinic_name'] = Variable<String>(clinicName.value);
     }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
     if (isSynced.present) {
       map['is_synced'] = Variable<bool>(isSynced.value);
     }
@@ -1373,6 +1421,7 @@ class PatientsCompanion extends UpdateCompanion<Patient> {
           ..write('missedDoses30Days: $missedDoses30Days, ')
           ..write('lastAdherenceLogAt: $lastAdherenceLogAt, ')
           ..write('clinicName: $clinicName, ')
+          ..write('remoteId: $remoteId, ')
           ..write('isSynced: $isSynced, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -1533,6 +1582,17 @@ class $MedicationsTable extends Medications
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isSyncedMeta = const VerificationMeta(
     'isSynced',
   );
@@ -1586,6 +1646,7 @@ class $MedicationsTable extends Medications
     isActive,
     stockCount,
     refillReminderAt,
+    remoteId,
     isSynced,
     createdAt,
     updatedAt,
@@ -1688,6 +1749,12 @@ class $MedicationsTable extends Medications
         ),
       );
     }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
     if (data.containsKey('is_synced')) {
       context.handle(
         _isSyncedMeta,
@@ -1763,6 +1830,10 @@ class $MedicationsTable extends Medications
         DriftSqlType.int,
         data['${effectivePrefix}refill_reminder_at'],
       ),
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
       isSynced: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_synced'],
@@ -1797,6 +1868,7 @@ class Medication extends DataClass implements Insertable<Medication> {
   final bool isActive;
   final int? stockCount;
   final int? refillReminderAt;
+  final String? remoteId;
   final bool isSynced;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -1813,6 +1885,7 @@ class Medication extends DataClass implements Insertable<Medication> {
     required this.isActive,
     this.stockCount,
     this.refillReminderAt,
+    this.remoteId,
     required this.isSynced,
     required this.createdAt,
     required this.updatedAt,
@@ -1841,6 +1914,9 @@ class Medication extends DataClass implements Insertable<Medication> {
     }
     if (!nullToAbsent || refillReminderAt != null) {
       map['refill_reminder_at'] = Variable<int>(refillReminderAt);
+    }
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
     }
     map['is_synced'] = Variable<bool>(isSynced);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -1872,6 +1948,9 @@ class Medication extends DataClass implements Insertable<Medication> {
       refillReminderAt: refillReminderAt == null && nullToAbsent
           ? const Value.absent()
           : Value(refillReminderAt),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
       isSynced: Value(isSynced),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -1896,6 +1975,7 @@ class Medication extends DataClass implements Insertable<Medication> {
       isActive: serializer.fromJson<bool>(json['isActive']),
       stockCount: serializer.fromJson<int?>(json['stockCount']),
       refillReminderAt: serializer.fromJson<int?>(json['refillReminderAt']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
       isSynced: serializer.fromJson<bool>(json['isSynced']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -1917,6 +1997,7 @@ class Medication extends DataClass implements Insertable<Medication> {
       'isActive': serializer.toJson<bool>(isActive),
       'stockCount': serializer.toJson<int?>(stockCount),
       'refillReminderAt': serializer.toJson<int?>(refillReminderAt),
+      'remoteId': serializer.toJson<String?>(remoteId),
       'isSynced': serializer.toJson<bool>(isSynced),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -1936,6 +2017,7 @@ class Medication extends DataClass implements Insertable<Medication> {
     bool? isActive,
     Value<int?> stockCount = const Value.absent(),
     Value<int?> refillReminderAt = const Value.absent(),
+    Value<String?> remoteId = const Value.absent(),
     bool? isSynced,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -1954,6 +2036,7 @@ class Medication extends DataClass implements Insertable<Medication> {
     refillReminderAt: refillReminderAt.present
         ? refillReminderAt.value
         : this.refillReminderAt,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
     isSynced: isSynced ?? this.isSynced,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1980,6 +2063,7 @@ class Medication extends DataClass implements Insertable<Medication> {
       refillReminderAt: data.refillReminderAt.present
           ? data.refillReminderAt.value
           : this.refillReminderAt,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
       isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -2001,6 +2085,7 @@ class Medication extends DataClass implements Insertable<Medication> {
           ..write('isActive: $isActive, ')
           ..write('stockCount: $stockCount, ')
           ..write('refillReminderAt: $refillReminderAt, ')
+          ..write('remoteId: $remoteId, ')
           ..write('isSynced: $isSynced, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -2022,6 +2107,7 @@ class Medication extends DataClass implements Insertable<Medication> {
     isActive,
     stockCount,
     refillReminderAt,
+    remoteId,
     isSynced,
     createdAt,
     updatedAt,
@@ -2042,6 +2128,7 @@ class Medication extends DataClass implements Insertable<Medication> {
           other.isActive == this.isActive &&
           other.stockCount == this.stockCount &&
           other.refillReminderAt == this.refillReminderAt &&
+          other.remoteId == this.remoteId &&
           other.isSynced == this.isSynced &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -2060,6 +2147,7 @@ class MedicationsCompanion extends UpdateCompanion<Medication> {
   final Value<bool> isActive;
   final Value<int?> stockCount;
   final Value<int?> refillReminderAt;
+  final Value<String?> remoteId;
   final Value<bool> isSynced;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -2076,6 +2164,7 @@ class MedicationsCompanion extends UpdateCompanion<Medication> {
     this.isActive = const Value.absent(),
     this.stockCount = const Value.absent(),
     this.refillReminderAt = const Value.absent(),
+    this.remoteId = const Value.absent(),
     this.isSynced = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2093,6 +2182,7 @@ class MedicationsCompanion extends UpdateCompanion<Medication> {
     this.isActive = const Value.absent(),
     this.stockCount = const Value.absent(),
     this.refillReminderAt = const Value.absent(),
+    this.remoteId = const Value.absent(),
     this.isSynced = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2113,6 +2203,7 @@ class MedicationsCompanion extends UpdateCompanion<Medication> {
     Expression<bool>? isActive,
     Expression<int>? stockCount,
     Expression<int>? refillReminderAt,
+    Expression<String>? remoteId,
     Expression<bool>? isSynced,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -2130,6 +2221,7 @@ class MedicationsCompanion extends UpdateCompanion<Medication> {
       if (isActive != null) 'is_active': isActive,
       if (stockCount != null) 'stock_count': stockCount,
       if (refillReminderAt != null) 'refill_reminder_at': refillReminderAt,
+      if (remoteId != null) 'remote_id': remoteId,
       if (isSynced != null) 'is_synced': isSynced,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -2149,6 +2241,7 @@ class MedicationsCompanion extends UpdateCompanion<Medication> {
     Value<bool>? isActive,
     Value<int?>? stockCount,
     Value<int?>? refillReminderAt,
+    Value<String?>? remoteId,
     Value<bool>? isSynced,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -2166,6 +2259,7 @@ class MedicationsCompanion extends UpdateCompanion<Medication> {
       isActive: isActive ?? this.isActive,
       stockCount: stockCount ?? this.stockCount,
       refillReminderAt: refillReminderAt ?? this.refillReminderAt,
+      remoteId: remoteId ?? this.remoteId,
       isSynced: isSynced ?? this.isSynced,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -2211,6 +2305,9 @@ class MedicationsCompanion extends UpdateCompanion<Medication> {
     if (refillReminderAt.present) {
       map['refill_reminder_at'] = Variable<int>(refillReminderAt.value);
     }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
     if (isSynced.present) {
       map['is_synced'] = Variable<bool>(isSynced.value);
     }
@@ -2238,6 +2335,7 @@ class MedicationsCompanion extends UpdateCompanion<Medication> {
           ..write('isActive: $isActive, ')
           ..write('stockCount: $stockCount, ')
           ..write('refillReminderAt: $refillReminderAt, ')
+          ..write('remoteId: $remoteId, ')
           ..write('isSynced: $isSynced, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -2327,6 +2425,18 @@ class $RemindersTable extends Reminders
     requiredDuringInsert: false,
     defaultValue: const Constant('push'),
   );
+  static const VerificationMeta _graceMinutesMeta = const VerificationMeta(
+    'graceMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> graceMinutes = GeneratedColumn<int>(
+    'grace_minutes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(kDefaultGraceMinutes),
+  );
   static const VerificationMeta _isActiveMeta = const VerificationMeta(
     'isActive',
   );
@@ -2376,6 +2486,17 @@ class $RemindersTable extends Reminders
         type: DriftSqlType.dateTime,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isSyncedMeta = const VerificationMeta(
     'isSynced',
   );
@@ -2423,10 +2544,12 @@ class $RemindersTable extends Reminders
     scheduledTime,
     activeDays,
     deliveryChannel,
+    graceMinutes,
     isActive,
     notificationId,
     snoozeDurationMinutes,
     lastTriggeredAt,
+    remoteId,
     isSynced,
     createdAt,
     updatedAt,
@@ -2491,6 +2614,15 @@ class $RemindersTable extends Reminders
         ),
       );
     }
+    if (data.containsKey('grace_minutes')) {
+      context.handle(
+        _graceMinutesMeta,
+        graceMinutes.isAcceptableOrUnknown(
+          data['grace_minutes']!,
+          _graceMinutesMeta,
+        ),
+      );
+    }
     if (data.containsKey('is_active')) {
       context.handle(
         _isActiveMeta,
@@ -2522,6 +2654,12 @@ class $RemindersTable extends Reminders
           data['last_triggered_at']!,
           _lastTriggeredAtMeta,
         ),
+      );
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
       );
     }
     if (data.containsKey('is_synced')) {
@@ -2575,6 +2713,10 @@ class $RemindersTable extends Reminders
         DriftSqlType.string,
         data['${effectivePrefix}delivery_channel'],
       )!,
+      graceMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}grace_minutes'],
+      )!,
       isActive: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_active'],
@@ -2590,6 +2732,10 @@ class $RemindersTable extends Reminders
       lastTriggeredAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}last_triggered_at'],
+      ),
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
       ),
       isSynced: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
@@ -2619,10 +2765,12 @@ class Reminder extends DataClass implements Insertable<Reminder> {
   final String scheduledTime;
   final String? activeDays;
   final String deliveryChannel;
+  final int graceMinutes;
   final bool isActive;
   final int? notificationId;
   final int snoozeDurationMinutes;
   final DateTime? lastTriggeredAt;
+  final String? remoteId;
   final bool isSynced;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -2633,10 +2781,12 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     required this.scheduledTime,
     this.activeDays,
     required this.deliveryChannel,
+    required this.graceMinutes,
     required this.isActive,
     this.notificationId,
     required this.snoozeDurationMinutes,
     this.lastTriggeredAt,
+    this.remoteId,
     required this.isSynced,
     required this.createdAt,
     required this.updatedAt,
@@ -2652,6 +2802,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
       map['active_days'] = Variable<String>(activeDays);
     }
     map['delivery_channel'] = Variable<String>(deliveryChannel);
+    map['grace_minutes'] = Variable<int>(graceMinutes);
     map['is_active'] = Variable<bool>(isActive);
     if (!nullToAbsent || notificationId != null) {
       map['notification_id'] = Variable<int>(notificationId);
@@ -2659,6 +2810,9 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     map['snooze_duration_minutes'] = Variable<int>(snoozeDurationMinutes);
     if (!nullToAbsent || lastTriggeredAt != null) {
       map['last_triggered_at'] = Variable<DateTime>(lastTriggeredAt);
+    }
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
     }
     map['is_synced'] = Variable<bool>(isSynced);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -2676,6 +2830,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
           ? const Value.absent()
           : Value(activeDays),
       deliveryChannel: Value(deliveryChannel),
+      graceMinutes: Value(graceMinutes),
       isActive: Value(isActive),
       notificationId: notificationId == null && nullToAbsent
           ? const Value.absent()
@@ -2684,6 +2839,9 @@ class Reminder extends DataClass implements Insertable<Reminder> {
       lastTriggeredAt: lastTriggeredAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastTriggeredAt),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
       isSynced: Value(isSynced),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -2702,12 +2860,14 @@ class Reminder extends DataClass implements Insertable<Reminder> {
       scheduledTime: serializer.fromJson<String>(json['scheduledTime']),
       activeDays: serializer.fromJson<String?>(json['activeDays']),
       deliveryChannel: serializer.fromJson<String>(json['deliveryChannel']),
+      graceMinutes: serializer.fromJson<int>(json['graceMinutes']),
       isActive: serializer.fromJson<bool>(json['isActive']),
       notificationId: serializer.fromJson<int?>(json['notificationId']),
       snoozeDurationMinutes: serializer.fromJson<int>(
         json['snoozeDurationMinutes'],
       ),
       lastTriggeredAt: serializer.fromJson<DateTime?>(json['lastTriggeredAt']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
       isSynced: serializer.fromJson<bool>(json['isSynced']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -2723,10 +2883,12 @@ class Reminder extends DataClass implements Insertable<Reminder> {
       'scheduledTime': serializer.toJson<String>(scheduledTime),
       'activeDays': serializer.toJson<String?>(activeDays),
       'deliveryChannel': serializer.toJson<String>(deliveryChannel),
+      'graceMinutes': serializer.toJson<int>(graceMinutes),
       'isActive': serializer.toJson<bool>(isActive),
       'notificationId': serializer.toJson<int?>(notificationId),
       'snoozeDurationMinutes': serializer.toJson<int>(snoozeDurationMinutes),
       'lastTriggeredAt': serializer.toJson<DateTime?>(lastTriggeredAt),
+      'remoteId': serializer.toJson<String?>(remoteId),
       'isSynced': serializer.toJson<bool>(isSynced),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -2740,10 +2902,12 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     String? scheduledTime,
     Value<String?> activeDays = const Value.absent(),
     String? deliveryChannel,
+    int? graceMinutes,
     bool? isActive,
     Value<int?> notificationId = const Value.absent(),
     int? snoozeDurationMinutes,
     Value<DateTime?> lastTriggeredAt = const Value.absent(),
+    Value<String?> remoteId = const Value.absent(),
     bool? isSynced,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -2754,6 +2918,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     scheduledTime: scheduledTime ?? this.scheduledTime,
     activeDays: activeDays.present ? activeDays.value : this.activeDays,
     deliveryChannel: deliveryChannel ?? this.deliveryChannel,
+    graceMinutes: graceMinutes ?? this.graceMinutes,
     isActive: isActive ?? this.isActive,
     notificationId: notificationId.present
         ? notificationId.value
@@ -2762,6 +2927,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     lastTriggeredAt: lastTriggeredAt.present
         ? lastTriggeredAt.value
         : this.lastTriggeredAt,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
     isSynced: isSynced ?? this.isSynced,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -2782,6 +2948,9 @@ class Reminder extends DataClass implements Insertable<Reminder> {
       deliveryChannel: data.deliveryChannel.present
           ? data.deliveryChannel.value
           : this.deliveryChannel,
+      graceMinutes: data.graceMinutes.present
+          ? data.graceMinutes.value
+          : this.graceMinutes,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
       notificationId: data.notificationId.present
           ? data.notificationId.value
@@ -2792,6 +2961,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
       lastTriggeredAt: data.lastTriggeredAt.present
           ? data.lastTriggeredAt.value
           : this.lastTriggeredAt,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
       isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -2807,10 +2977,12 @@ class Reminder extends DataClass implements Insertable<Reminder> {
           ..write('scheduledTime: $scheduledTime, ')
           ..write('activeDays: $activeDays, ')
           ..write('deliveryChannel: $deliveryChannel, ')
+          ..write('graceMinutes: $graceMinutes, ')
           ..write('isActive: $isActive, ')
           ..write('notificationId: $notificationId, ')
           ..write('snoozeDurationMinutes: $snoozeDurationMinutes, ')
           ..write('lastTriggeredAt: $lastTriggeredAt, ')
+          ..write('remoteId: $remoteId, ')
           ..write('isSynced: $isSynced, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -2826,10 +2998,12 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     scheduledTime,
     activeDays,
     deliveryChannel,
+    graceMinutes,
     isActive,
     notificationId,
     snoozeDurationMinutes,
     lastTriggeredAt,
+    remoteId,
     isSynced,
     createdAt,
     updatedAt,
@@ -2844,10 +3018,12 @@ class Reminder extends DataClass implements Insertable<Reminder> {
           other.scheduledTime == this.scheduledTime &&
           other.activeDays == this.activeDays &&
           other.deliveryChannel == this.deliveryChannel &&
+          other.graceMinutes == this.graceMinutes &&
           other.isActive == this.isActive &&
           other.notificationId == this.notificationId &&
           other.snoozeDurationMinutes == this.snoozeDurationMinutes &&
           other.lastTriggeredAt == this.lastTriggeredAt &&
+          other.remoteId == this.remoteId &&
           other.isSynced == this.isSynced &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -2860,10 +3036,12 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
   final Value<String> scheduledTime;
   final Value<String?> activeDays;
   final Value<String> deliveryChannel;
+  final Value<int> graceMinutes;
   final Value<bool> isActive;
   final Value<int?> notificationId;
   final Value<int> snoozeDurationMinutes;
   final Value<DateTime?> lastTriggeredAt;
+  final Value<String?> remoteId;
   final Value<bool> isSynced;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -2874,10 +3052,12 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
     this.scheduledTime = const Value.absent(),
     this.activeDays = const Value.absent(),
     this.deliveryChannel = const Value.absent(),
+    this.graceMinutes = const Value.absent(),
     this.isActive = const Value.absent(),
     this.notificationId = const Value.absent(),
     this.snoozeDurationMinutes = const Value.absent(),
     this.lastTriggeredAt = const Value.absent(),
+    this.remoteId = const Value.absent(),
     this.isSynced = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2889,10 +3069,12 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
     required String scheduledTime,
     this.activeDays = const Value.absent(),
     this.deliveryChannel = const Value.absent(),
+    this.graceMinutes = const Value.absent(),
     this.isActive = const Value.absent(),
     this.notificationId = const Value.absent(),
     this.snoozeDurationMinutes = const Value.absent(),
     this.lastTriggeredAt = const Value.absent(),
+    this.remoteId = const Value.absent(),
     this.isSynced = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2906,10 +3088,12 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
     Expression<String>? scheduledTime,
     Expression<String>? activeDays,
     Expression<String>? deliveryChannel,
+    Expression<int>? graceMinutes,
     Expression<bool>? isActive,
     Expression<int>? notificationId,
     Expression<int>? snoozeDurationMinutes,
     Expression<DateTime>? lastTriggeredAt,
+    Expression<String>? remoteId,
     Expression<bool>? isSynced,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -2921,11 +3105,13 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
       if (scheduledTime != null) 'scheduled_time': scheduledTime,
       if (activeDays != null) 'active_days': activeDays,
       if (deliveryChannel != null) 'delivery_channel': deliveryChannel,
+      if (graceMinutes != null) 'grace_minutes': graceMinutes,
       if (isActive != null) 'is_active': isActive,
       if (notificationId != null) 'notification_id': notificationId,
       if (snoozeDurationMinutes != null)
         'snooze_duration_minutes': snoozeDurationMinutes,
       if (lastTriggeredAt != null) 'last_triggered_at': lastTriggeredAt,
+      if (remoteId != null) 'remote_id': remoteId,
       if (isSynced != null) 'is_synced': isSynced,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -2939,10 +3125,12 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
     Value<String>? scheduledTime,
     Value<String?>? activeDays,
     Value<String>? deliveryChannel,
+    Value<int>? graceMinutes,
     Value<bool>? isActive,
     Value<int?>? notificationId,
     Value<int>? snoozeDurationMinutes,
     Value<DateTime?>? lastTriggeredAt,
+    Value<String?>? remoteId,
     Value<bool>? isSynced,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -2954,11 +3142,13 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
       scheduledTime: scheduledTime ?? this.scheduledTime,
       activeDays: activeDays ?? this.activeDays,
       deliveryChannel: deliveryChannel ?? this.deliveryChannel,
+      graceMinutes: graceMinutes ?? this.graceMinutes,
       isActive: isActive ?? this.isActive,
       notificationId: notificationId ?? this.notificationId,
       snoozeDurationMinutes:
           snoozeDurationMinutes ?? this.snoozeDurationMinutes,
       lastTriggeredAt: lastTriggeredAt ?? this.lastTriggeredAt,
+      remoteId: remoteId ?? this.remoteId,
       isSynced: isSynced ?? this.isSynced,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -2986,6 +3176,9 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
     if (deliveryChannel.present) {
       map['delivery_channel'] = Variable<String>(deliveryChannel.value);
     }
+    if (graceMinutes.present) {
+      map['grace_minutes'] = Variable<int>(graceMinutes.value);
+    }
     if (isActive.present) {
       map['is_active'] = Variable<bool>(isActive.value);
     }
@@ -2999,6 +3192,9 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
     }
     if (lastTriggeredAt.present) {
       map['last_triggered_at'] = Variable<DateTime>(lastTriggeredAt.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
     }
     if (isSynced.present) {
       map['is_synced'] = Variable<bool>(isSynced.value);
@@ -3021,10 +3217,12 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
           ..write('scheduledTime: $scheduledTime, ')
           ..write('activeDays: $activeDays, ')
           ..write('deliveryChannel: $deliveryChannel, ')
+          ..write('graceMinutes: $graceMinutes, ')
           ..write('isActive: $isActive, ')
           ..write('notificationId: $notificationId, ')
           ..write('snoozeDurationMinutes: $snoozeDurationMinutes, ')
           ..write('lastTriggeredAt: $lastTriggeredAt, ')
+          ..write('remoteId: $remoteId, ')
           ..write('isSynced: $isSynced, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -3164,6 +3362,17 @@ class $AdherenceLogsTable extends AdherenceLogs
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isSyncedMeta = const VerificationMeta(
     'isSynced',
   );
@@ -3215,6 +3424,7 @@ class $AdherenceLogsTable extends AdherenceLogs
     minutesLate,
     note,
     isManualEntry,
+    remoteId,
     isSynced,
     createdAt,
     updatedAt,
@@ -3308,6 +3518,12 @@ class $AdherenceLogsTable extends AdherenceLogs
         ),
       );
     }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
     if (data.containsKey('is_synced')) {
       context.handle(
         _isSyncedMeta,
@@ -3379,6 +3595,10 @@ class $AdherenceLogsTable extends AdherenceLogs
         DriftSqlType.bool,
         data['${effectivePrefix}is_manual_entry'],
       )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
       isSynced: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_synced'],
@@ -3411,6 +3631,7 @@ class AdherenceLog extends DataClass implements Insertable<AdherenceLog> {
   final int? minutesLate;
   final String? note;
   final bool isManualEntry;
+  final String? remoteId;
   final bool isSynced;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -3425,6 +3646,7 @@ class AdherenceLog extends DataClass implements Insertable<AdherenceLog> {
     this.minutesLate,
     this.note,
     required this.isManualEntry,
+    this.remoteId,
     required this.isSynced,
     required this.createdAt,
     required this.updatedAt,
@@ -3450,6 +3672,9 @@ class AdherenceLog extends DataClass implements Insertable<AdherenceLog> {
       map['note'] = Variable<String>(note);
     }
     map['is_manual_entry'] = Variable<bool>(isManualEntry);
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
     map['is_synced'] = Variable<bool>(isSynced);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -3474,6 +3699,9 @@ class AdherenceLog extends DataClass implements Insertable<AdherenceLog> {
           : Value(minutesLate),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
       isManualEntry: Value(isManualEntry),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
       isSynced: Value(isSynced),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -3496,6 +3724,7 @@ class AdherenceLog extends DataClass implements Insertable<AdherenceLog> {
       minutesLate: serializer.fromJson<int?>(json['minutesLate']),
       note: serializer.fromJson<String?>(json['note']),
       isManualEntry: serializer.fromJson<bool>(json['isManualEntry']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
       isSynced: serializer.fromJson<bool>(json['isSynced']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -3515,6 +3744,7 @@ class AdherenceLog extends DataClass implements Insertable<AdherenceLog> {
       'minutesLate': serializer.toJson<int?>(minutesLate),
       'note': serializer.toJson<String?>(note),
       'isManualEntry': serializer.toJson<bool>(isManualEntry),
+      'remoteId': serializer.toJson<String?>(remoteId),
       'isSynced': serializer.toJson<bool>(isSynced),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -3532,6 +3762,7 @@ class AdherenceLog extends DataClass implements Insertable<AdherenceLog> {
     Value<int?> minutesLate = const Value.absent(),
     Value<String?> note = const Value.absent(),
     bool? isManualEntry,
+    Value<String?> remoteId = const Value.absent(),
     bool? isSynced,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -3546,6 +3777,7 @@ class AdherenceLog extends DataClass implements Insertable<AdherenceLog> {
     minutesLate: minutesLate.present ? minutesLate.value : this.minutesLate,
     note: note.present ? note.value : this.note,
     isManualEntry: isManualEntry ?? this.isManualEntry,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
     isSynced: isSynced ?? this.isSynced,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -3572,6 +3804,7 @@ class AdherenceLog extends DataClass implements Insertable<AdherenceLog> {
       isManualEntry: data.isManualEntry.present
           ? data.isManualEntry.value
           : this.isManualEntry,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
       isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -3591,6 +3824,7 @@ class AdherenceLog extends DataClass implements Insertable<AdherenceLog> {
           ..write('minutesLate: $minutesLate, ')
           ..write('note: $note, ')
           ..write('isManualEntry: $isManualEntry, ')
+          ..write('remoteId: $remoteId, ')
           ..write('isSynced: $isSynced, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -3610,6 +3844,7 @@ class AdherenceLog extends DataClass implements Insertable<AdherenceLog> {
     minutesLate,
     note,
     isManualEntry,
+    remoteId,
     isSynced,
     createdAt,
     updatedAt,
@@ -3628,6 +3863,7 @@ class AdherenceLog extends DataClass implements Insertable<AdherenceLog> {
           other.minutesLate == this.minutesLate &&
           other.note == this.note &&
           other.isManualEntry == this.isManualEntry &&
+          other.remoteId == this.remoteId &&
           other.isSynced == this.isSynced &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -3644,6 +3880,7 @@ class AdherenceLogsCompanion extends UpdateCompanion<AdherenceLog> {
   final Value<int?> minutesLate;
   final Value<String?> note;
   final Value<bool> isManualEntry;
+  final Value<String?> remoteId;
   final Value<bool> isSynced;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -3658,6 +3895,7 @@ class AdherenceLogsCompanion extends UpdateCompanion<AdherenceLog> {
     this.minutesLate = const Value.absent(),
     this.note = const Value.absent(),
     this.isManualEntry = const Value.absent(),
+    this.remoteId = const Value.absent(),
     this.isSynced = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -3673,6 +3911,7 @@ class AdherenceLogsCompanion extends UpdateCompanion<AdherenceLog> {
     this.minutesLate = const Value.absent(),
     this.note = const Value.absent(),
     this.isManualEntry = const Value.absent(),
+    this.remoteId = const Value.absent(),
     this.isSynced = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -3691,6 +3930,7 @@ class AdherenceLogsCompanion extends UpdateCompanion<AdherenceLog> {
     Expression<int>? minutesLate,
     Expression<String>? note,
     Expression<bool>? isManualEntry,
+    Expression<String>? remoteId,
     Expression<bool>? isSynced,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -3706,6 +3946,7 @@ class AdherenceLogsCompanion extends UpdateCompanion<AdherenceLog> {
       if (minutesLate != null) 'minutes_late': minutesLate,
       if (note != null) 'note': note,
       if (isManualEntry != null) 'is_manual_entry': isManualEntry,
+      if (remoteId != null) 'remote_id': remoteId,
       if (isSynced != null) 'is_synced': isSynced,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -3723,6 +3964,7 @@ class AdherenceLogsCompanion extends UpdateCompanion<AdherenceLog> {
     Value<int?>? minutesLate,
     Value<String?>? note,
     Value<bool>? isManualEntry,
+    Value<String?>? remoteId,
     Value<bool>? isSynced,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -3738,6 +3980,7 @@ class AdherenceLogsCompanion extends UpdateCompanion<AdherenceLog> {
       minutesLate: minutesLate ?? this.minutesLate,
       note: note ?? this.note,
       isManualEntry: isManualEntry ?? this.isManualEntry,
+      remoteId: remoteId ?? this.remoteId,
       isSynced: isSynced ?? this.isSynced,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -3777,6 +4020,9 @@ class AdherenceLogsCompanion extends UpdateCompanion<AdherenceLog> {
     if (isManualEntry.present) {
       map['is_manual_entry'] = Variable<bool>(isManualEntry.value);
     }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
     if (isSynced.present) {
       map['is_synced'] = Variable<bool>(isSynced.value);
     }
@@ -3802,9 +4048,376 @@ class AdherenceLogsCompanion extends UpdateCompanion<AdherenceLog> {
           ..write('minutesLate: $minutesLate, ')
           ..write('note: $note, ')
           ..write('isManualEntry: $isManualEntry, ')
+          ..write('remoteId: $remoteId, ')
           ..write('isSynced: $isSynced, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PendingDeletionsTable extends PendingDeletions
+    with TableInfo<$PendingDeletionsTable, PendingDeletion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PendingDeletionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _patientIdMeta = const VerificationMeta(
+    'patientId',
+  );
+  @override
+  late final GeneratedColumn<int> patientId = GeneratedColumn<int>(
+    'patient_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _activationCodeMeta = const VerificationMeta(
+    'activationCode',
+  );
+  @override
+  late final GeneratedColumn<String> activationCode = GeneratedColumn<String>(
+    'activation_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isSyncedMeta = const VerificationMeta(
+    'isSynced',
+  );
+  @override
+  late final GeneratedColumn<bool> isSynced = GeneratedColumn<bool>(
+    'is_synced',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_synced" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    patientId,
+    activationCode,
+    deletedAt,
+    isSynced,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pending_deletions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PendingDeletion> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('patient_id')) {
+      context.handle(
+        _patientIdMeta,
+        patientId.isAcceptableOrUnknown(data['patient_id']!, _patientIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_patientIdMeta);
+    }
+    if (data.containsKey('activation_code')) {
+      context.handle(
+        _activationCodeMeta,
+        activationCode.isAcceptableOrUnknown(
+          data['activation_code']!,
+          _activationCodeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deletedAtMeta);
+    }
+    if (data.containsKey('is_synced')) {
+      context.handle(
+        _isSyncedMeta,
+        isSynced.isAcceptableOrUnknown(data['is_synced']!, _isSyncedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {patientId},
+  ];
+  @override
+  PendingDeletion map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PendingDeletion(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      patientId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}patient_id'],
+      )!,
+      activationCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}activation_code'],
+      ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      )!,
+      isSynced: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_synced'],
+      )!,
+    );
+  }
+
+  @override
+  $PendingDeletionsTable createAlias(String alias) {
+    return $PendingDeletionsTable(attachedDatabase, alias);
+  }
+}
+
+class PendingDeletion extends DataClass implements Insertable<PendingDeletion> {
+  final int id;
+  final int patientId;
+  final String? activationCode;
+  final DateTime deletedAt;
+  final bool isSynced;
+  const PendingDeletion({
+    required this.id,
+    required this.patientId,
+    this.activationCode,
+    required this.deletedAt,
+    required this.isSynced,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['patient_id'] = Variable<int>(patientId);
+    if (!nullToAbsent || activationCode != null) {
+      map['activation_code'] = Variable<String>(activationCode);
+    }
+    map['deleted_at'] = Variable<DateTime>(deletedAt);
+    map['is_synced'] = Variable<bool>(isSynced);
+    return map;
+  }
+
+  PendingDeletionsCompanion toCompanion(bool nullToAbsent) {
+    return PendingDeletionsCompanion(
+      id: Value(id),
+      patientId: Value(patientId),
+      activationCode: activationCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(activationCode),
+      deletedAt: Value(deletedAt),
+      isSynced: Value(isSynced),
+    );
+  }
+
+  factory PendingDeletion.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PendingDeletion(
+      id: serializer.fromJson<int>(json['id']),
+      patientId: serializer.fromJson<int>(json['patientId']),
+      activationCode: serializer.fromJson<String?>(json['activationCode']),
+      deletedAt: serializer.fromJson<DateTime>(json['deletedAt']),
+      isSynced: serializer.fromJson<bool>(json['isSynced']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'patientId': serializer.toJson<int>(patientId),
+      'activationCode': serializer.toJson<String?>(activationCode),
+      'deletedAt': serializer.toJson<DateTime>(deletedAt),
+      'isSynced': serializer.toJson<bool>(isSynced),
+    };
+  }
+
+  PendingDeletion copyWith({
+    int? id,
+    int? patientId,
+    Value<String?> activationCode = const Value.absent(),
+    DateTime? deletedAt,
+    bool? isSynced,
+  }) => PendingDeletion(
+    id: id ?? this.id,
+    patientId: patientId ?? this.patientId,
+    activationCode: activationCode.present
+        ? activationCode.value
+        : this.activationCode,
+    deletedAt: deletedAt ?? this.deletedAt,
+    isSynced: isSynced ?? this.isSynced,
+  );
+  PendingDeletion copyWithCompanion(PendingDeletionsCompanion data) {
+    return PendingDeletion(
+      id: data.id.present ? data.id.value : this.id,
+      patientId: data.patientId.present ? data.patientId.value : this.patientId,
+      activationCode: data.activationCode.present
+          ? data.activationCode.value
+          : this.activationCode,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingDeletion(')
+          ..write('id: $id, ')
+          ..write('patientId: $patientId, ')
+          ..write('activationCode: $activationCode, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('isSynced: $isSynced')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, patientId, activationCode, deletedAt, isSynced);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PendingDeletion &&
+          other.id == this.id &&
+          other.patientId == this.patientId &&
+          other.activationCode == this.activationCode &&
+          other.deletedAt == this.deletedAt &&
+          other.isSynced == this.isSynced);
+}
+
+class PendingDeletionsCompanion extends UpdateCompanion<PendingDeletion> {
+  final Value<int> id;
+  final Value<int> patientId;
+  final Value<String?> activationCode;
+  final Value<DateTime> deletedAt;
+  final Value<bool> isSynced;
+  const PendingDeletionsCompanion({
+    this.id = const Value.absent(),
+    this.patientId = const Value.absent(),
+    this.activationCode = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.isSynced = const Value.absent(),
+  });
+  PendingDeletionsCompanion.insert({
+    this.id = const Value.absent(),
+    required int patientId,
+    this.activationCode = const Value.absent(),
+    required DateTime deletedAt,
+    this.isSynced = const Value.absent(),
+  }) : patientId = Value(patientId),
+       deletedAt = Value(deletedAt);
+  static Insertable<PendingDeletion> custom({
+    Expression<int>? id,
+    Expression<int>? patientId,
+    Expression<String>? activationCode,
+    Expression<DateTime>? deletedAt,
+    Expression<bool>? isSynced,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (patientId != null) 'patient_id': patientId,
+      if (activationCode != null) 'activation_code': activationCode,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (isSynced != null) 'is_synced': isSynced,
+    });
+  }
+
+  PendingDeletionsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? patientId,
+    Value<String?>? activationCode,
+    Value<DateTime>? deletedAt,
+    Value<bool>? isSynced,
+  }) {
+    return PendingDeletionsCompanion(
+      id: id ?? this.id,
+      patientId: patientId ?? this.patientId,
+      activationCode: activationCode ?? this.activationCode,
+      deletedAt: deletedAt ?? this.deletedAt,
+      isSynced: isSynced ?? this.isSynced,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (patientId.present) {
+      map['patient_id'] = Variable<int>(patientId.value);
+    }
+    if (activationCode.present) {
+      map['activation_code'] = Variable<String>(activationCode.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (isSynced.present) {
+      map['is_synced'] = Variable<bool>(isSynced.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingDeletionsCompanion(')
+          ..write('id: $id, ')
+          ..write('patientId: $patientId, ')
+          ..write('activationCode: $activationCode, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('isSynced: $isSynced')
           ..write(')'))
         .toString();
   }
@@ -3817,12 +4430,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MedicationsTable medications = $MedicationsTable(this);
   late final $RemindersTable reminders = $RemindersTable(this);
   late final $AdherenceLogsTable adherenceLogs = $AdherenceLogsTable(this);
+  late final $PendingDeletionsTable pendingDeletions = $PendingDeletionsTable(
+    this,
+  );
   late final PatientsDao patientsDao = PatientsDao(this as AppDatabase);
   late final MedicationsDao medicationsDao = MedicationsDao(
     this as AppDatabase,
   );
   late final RemindersDao remindersDao = RemindersDao(this as AppDatabase);
   late final AdherenceLogsDao adherenceLogsDao = AdherenceLogsDao(
+    this as AppDatabase,
+  );
+  late final PendingDeletionsDao pendingDeletionsDao = PendingDeletionsDao(
     this as AppDatabase,
   );
   @override
@@ -3834,6 +4453,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     medications,
     reminders,
     adherenceLogs,
+    pendingDeletions,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -3905,6 +4525,7 @@ typedef $$PatientsTableCreateCompanionBuilder =
       Value<int?> missedDoses30Days,
       Value<DateTime?> lastAdherenceLogAt,
       Value<String?> clinicName,
+      Value<String?> remoteId,
       Value<bool> isSynced,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -3932,6 +4553,7 @@ typedef $$PatientsTableUpdateCompanionBuilder =
       Value<int?> missedDoses30Days,
       Value<DateTime?> lastAdherenceLogAt,
       Value<String?> clinicName,
+      Value<String?> remoteId,
       Value<bool> isSynced,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -4107,6 +4729,11 @@ class $$PatientsTableFilterComposer
 
   ColumnFilters<String> get clinicName => $composableBuilder(
     column: $table.clinicName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4315,6 +4942,11 @@ class $$PatientsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isSynced => $composableBuilder(
     column: $table.isSynced,
     builder: (column) => ColumnOrderings(column),
@@ -4430,6 +5062,9 @@ class $$PatientsTableAnnotationComposer
     column: $table.clinicName,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
 
   GeneratedColumn<bool> get isSynced =>
       $composableBuilder(column: $table.isSynced, builder: (column) => column);
@@ -4569,6 +5204,7 @@ class $$PatientsTableTableManager
                 Value<int?> missedDoses30Days = const Value.absent(),
                 Value<DateTime?> lastAdherenceLogAt = const Value.absent(),
                 Value<String?> clinicName = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
                 Value<bool> isSynced = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -4594,6 +5230,7 @@ class $$PatientsTableTableManager
                 missedDoses30Days: missedDoses30Days,
                 lastAdherenceLogAt: lastAdherenceLogAt,
                 clinicName: clinicName,
+                remoteId: remoteId,
                 isSynced: isSynced,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -4621,6 +5258,7 @@ class $$PatientsTableTableManager
                 Value<int?> missedDoses30Days = const Value.absent(),
                 Value<DateTime?> lastAdherenceLogAt = const Value.absent(),
                 Value<String?> clinicName = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
                 Value<bool> isSynced = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -4646,6 +5284,7 @@ class $$PatientsTableTableManager
                 missedDoses30Days: missedDoses30Days,
                 lastAdherenceLogAt: lastAdherenceLogAt,
                 clinicName: clinicName,
+                remoteId: remoteId,
                 isSynced: isSynced,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -4777,6 +5416,7 @@ typedef $$MedicationsTableCreateCompanionBuilder =
       Value<bool> isActive,
       Value<int?> stockCount,
       Value<int?> refillReminderAt,
+      Value<String?> remoteId,
       Value<bool> isSynced,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -4795,6 +5435,7 @@ typedef $$MedicationsTableUpdateCompanionBuilder =
       Value<bool> isActive,
       Value<int?> stockCount,
       Value<int?> refillReminderAt,
+      Value<String?> remoteId,
       Value<bool> isSynced,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -4927,6 +5568,11 @@ class $$MedicationsTableFilterComposer
 
   ColumnFilters<int> get refillReminderAt => $composableBuilder(
     column: $table.refillReminderAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5083,6 +5729,11 @@ class $$MedicationsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isSynced => $composableBuilder(
     column: $table.isSynced,
     builder: (column) => ColumnOrderings(column),
@@ -5171,6 +5822,9 @@ class $$MedicationsTableAnnotationComposer
     column: $table.refillReminderAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
 
   GeneratedColumn<bool> get isSynced =>
       $composableBuilder(column: $table.isSynced, builder: (column) => column);
@@ -5299,6 +5953,7 @@ class $$MedicationsTableTableManager
                 Value<bool> isActive = const Value.absent(),
                 Value<int?> stockCount = const Value.absent(),
                 Value<int?> refillReminderAt = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
                 Value<bool> isSynced = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -5315,6 +5970,7 @@ class $$MedicationsTableTableManager
                 isActive: isActive,
                 stockCount: stockCount,
                 refillReminderAt: refillReminderAt,
+                remoteId: remoteId,
                 isSynced: isSynced,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -5333,6 +5989,7 @@ class $$MedicationsTableTableManager
                 Value<bool> isActive = const Value.absent(),
                 Value<int?> stockCount = const Value.absent(),
                 Value<int?> refillReminderAt = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
                 Value<bool> isSynced = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -5349,6 +6006,7 @@ class $$MedicationsTableTableManager
                 isActive: isActive,
                 stockCount: stockCount,
                 refillReminderAt: refillReminderAt,
+                remoteId: remoteId,
                 isSynced: isSynced,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -5485,10 +6143,12 @@ typedef $$RemindersTableCreateCompanionBuilder =
       required String scheduledTime,
       Value<String?> activeDays,
       Value<String> deliveryChannel,
+      Value<int> graceMinutes,
       Value<bool> isActive,
       Value<int?> notificationId,
       Value<int> snoozeDurationMinutes,
       Value<DateTime?> lastTriggeredAt,
+      Value<String?> remoteId,
       Value<bool> isSynced,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -5501,10 +6161,12 @@ typedef $$RemindersTableUpdateCompanionBuilder =
       Value<String> scheduledTime,
       Value<String?> activeDays,
       Value<String> deliveryChannel,
+      Value<int> graceMinutes,
       Value<bool> isActive,
       Value<int?> notificationId,
       Value<int> snoozeDurationMinutes,
       Value<DateTime?> lastTriggeredAt,
+      Value<String?> remoteId,
       Value<bool> isSynced,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -5603,6 +6265,11 @@ class $$RemindersTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get graceMinutes => $composableBuilder(
+    column: $table.graceMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<bool> get isActive => $composableBuilder(
     column: $table.isActive,
     builder: (column) => ColumnFilters(column),
@@ -5620,6 +6287,11 @@ class $$RemindersTableFilterComposer
 
   ColumnFilters<DateTime> get lastTriggeredAt => $composableBuilder(
     column: $table.lastTriggeredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5739,6 +6411,11 @@ class $$RemindersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get graceMinutes => $composableBuilder(
+    column: $table.graceMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isActive => $composableBuilder(
     column: $table.isActive,
     builder: (column) => ColumnOrderings(column),
@@ -5756,6 +6433,11 @@ class $$RemindersTableOrderingComposer
 
   ColumnOrderings<DateTime> get lastTriggeredAt => $composableBuilder(
     column: $table.lastTriggeredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -5848,6 +6530,11 @@ class $$RemindersTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get graceMinutes => $composableBuilder(
+    column: $table.graceMinutes,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get isActive =>
       $composableBuilder(column: $table.isActive, builder: (column) => column);
 
@@ -5865,6 +6552,9 @@ class $$RemindersTableAnnotationComposer
     column: $table.lastTriggeredAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
 
   GeneratedColumn<bool> get isSynced =>
       $composableBuilder(column: $table.isSynced, builder: (column) => column);
@@ -5985,10 +6675,12 @@ class $$RemindersTableTableManager
                 Value<String> scheduledTime = const Value.absent(),
                 Value<String?> activeDays = const Value.absent(),
                 Value<String> deliveryChannel = const Value.absent(),
+                Value<int> graceMinutes = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<int?> notificationId = const Value.absent(),
                 Value<int> snoozeDurationMinutes = const Value.absent(),
                 Value<DateTime?> lastTriggeredAt = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
                 Value<bool> isSynced = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -5999,10 +6691,12 @@ class $$RemindersTableTableManager
                 scheduledTime: scheduledTime,
                 activeDays: activeDays,
                 deliveryChannel: deliveryChannel,
+                graceMinutes: graceMinutes,
                 isActive: isActive,
                 notificationId: notificationId,
                 snoozeDurationMinutes: snoozeDurationMinutes,
                 lastTriggeredAt: lastTriggeredAt,
+                remoteId: remoteId,
                 isSynced: isSynced,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -6015,10 +6709,12 @@ class $$RemindersTableTableManager
                 required String scheduledTime,
                 Value<String?> activeDays = const Value.absent(),
                 Value<String> deliveryChannel = const Value.absent(),
+                Value<int> graceMinutes = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<int?> notificationId = const Value.absent(),
                 Value<int> snoozeDurationMinutes = const Value.absent(),
                 Value<DateTime?> lastTriggeredAt = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
                 Value<bool> isSynced = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -6029,10 +6725,12 @@ class $$RemindersTableTableManager
                 scheduledTime: scheduledTime,
                 activeDays: activeDays,
                 deliveryChannel: deliveryChannel,
+                graceMinutes: graceMinutes,
                 isActive: isActive,
                 notificationId: notificationId,
                 snoozeDurationMinutes: snoozeDurationMinutes,
                 lastTriggeredAt: lastTriggeredAt,
+                remoteId: remoteId,
                 isSynced: isSynced,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -6162,6 +6860,7 @@ typedef $$AdherenceLogsTableCreateCompanionBuilder =
       Value<int?> minutesLate,
       Value<String?> note,
       Value<bool> isManualEntry,
+      Value<String?> remoteId,
       Value<bool> isSynced,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -6178,6 +6877,7 @@ typedef $$AdherenceLogsTableUpdateCompanionBuilder =
       Value<int?> minutesLate,
       Value<String?> note,
       Value<bool> isManualEntry,
+      Value<String?> remoteId,
       Value<bool> isSynced,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -6290,6 +6990,11 @@ class $$AdherenceLogsTableFilterComposer
 
   ColumnFilters<bool> get isManualEntry => $composableBuilder(
     column: $table.isManualEntry,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6422,6 +7127,11 @@ class $$AdherenceLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isSynced => $composableBuilder(
     column: $table.isSynced,
     builder: (column) => ColumnOrderings(column),
@@ -6542,6 +7252,9 @@ class $$AdherenceLogsTableAnnotationComposer
     column: $table.isManualEntry,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
 
   GeneratedColumn<bool> get isSynced =>
       $composableBuilder(column: $table.isSynced, builder: (column) => column);
@@ -6664,6 +7377,7 @@ class $$AdherenceLogsTableTableManager
                 Value<int?> minutesLate = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<bool> isManualEntry = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
                 Value<bool> isSynced = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -6678,6 +7392,7 @@ class $$AdherenceLogsTableTableManager
                 minutesLate: minutesLate,
                 note: note,
                 isManualEntry: isManualEntry,
+                remoteId: remoteId,
                 isSynced: isSynced,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -6694,6 +7409,7 @@ class $$AdherenceLogsTableTableManager
                 Value<int?> minutesLate = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<bool> isManualEntry = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
                 Value<bool> isSynced = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -6708,6 +7424,7 @@ class $$AdherenceLogsTableTableManager
                 minutesLate: minutesLate,
                 note: note,
                 isManualEntry: isManualEntry,
+                remoteId: remoteId,
                 isSynced: isSynced,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -6816,6 +7533,208 @@ typedef $$AdherenceLogsTableProcessedTableManager =
         bool reminderId,
       })
     >;
+typedef $$PendingDeletionsTableCreateCompanionBuilder =
+    PendingDeletionsCompanion Function({
+      Value<int> id,
+      required int patientId,
+      Value<String?> activationCode,
+      required DateTime deletedAt,
+      Value<bool> isSynced,
+    });
+typedef $$PendingDeletionsTableUpdateCompanionBuilder =
+    PendingDeletionsCompanion Function({
+      Value<int> id,
+      Value<int> patientId,
+      Value<String?> activationCode,
+      Value<DateTime> deletedAt,
+      Value<bool> isSynced,
+    });
+
+class $$PendingDeletionsTableFilterComposer
+    extends Composer<_$AppDatabase, $PendingDeletionsTable> {
+  $$PendingDeletionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get patientId => $composableBuilder(
+    column: $table.patientId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get activationCode => $composableBuilder(
+    column: $table.activationCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PendingDeletionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PendingDeletionsTable> {
+  $$PendingDeletionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get patientId => $composableBuilder(
+    column: $table.patientId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get activationCode => $composableBuilder(
+    column: $table.activationCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PendingDeletionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PendingDeletionsTable> {
+  $$PendingDeletionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get patientId =>
+      $composableBuilder(column: $table.patientId, builder: (column) => column);
+
+  GeneratedColumn<String> get activationCode => $composableBuilder(
+    column: $table.activationCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isSynced =>
+      $composableBuilder(column: $table.isSynced, builder: (column) => column);
+}
+
+class $$PendingDeletionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PendingDeletionsTable,
+          PendingDeletion,
+          $$PendingDeletionsTableFilterComposer,
+          $$PendingDeletionsTableOrderingComposer,
+          $$PendingDeletionsTableAnnotationComposer,
+          $$PendingDeletionsTableCreateCompanionBuilder,
+          $$PendingDeletionsTableUpdateCompanionBuilder,
+          (
+            PendingDeletion,
+            BaseReferences<
+              _$AppDatabase,
+              $PendingDeletionsTable,
+              PendingDeletion
+            >,
+          ),
+          PendingDeletion,
+          PrefetchHooks Function()
+        > {
+  $$PendingDeletionsTableTableManager(
+    _$AppDatabase db,
+    $PendingDeletionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PendingDeletionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PendingDeletionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PendingDeletionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> patientId = const Value.absent(),
+                Value<String?> activationCode = const Value.absent(),
+                Value<DateTime> deletedAt = const Value.absent(),
+                Value<bool> isSynced = const Value.absent(),
+              }) => PendingDeletionsCompanion(
+                id: id,
+                patientId: patientId,
+                activationCode: activationCode,
+                deletedAt: deletedAt,
+                isSynced: isSynced,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int patientId,
+                Value<String?> activationCode = const Value.absent(),
+                required DateTime deletedAt,
+                Value<bool> isSynced = const Value.absent(),
+              }) => PendingDeletionsCompanion.insert(
+                id: id,
+                patientId: patientId,
+                activationCode: activationCode,
+                deletedAt: deletedAt,
+                isSynced: isSynced,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PendingDeletionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PendingDeletionsTable,
+      PendingDeletion,
+      $$PendingDeletionsTableFilterComposer,
+      $$PendingDeletionsTableOrderingComposer,
+      $$PendingDeletionsTableAnnotationComposer,
+      $$PendingDeletionsTableCreateCompanionBuilder,
+      $$PendingDeletionsTableUpdateCompanionBuilder,
+      (
+        PendingDeletion,
+        BaseReferences<_$AppDatabase, $PendingDeletionsTable, PendingDeletion>,
+      ),
+      PendingDeletion,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6828,4 +7747,6 @@ class $AppDatabaseManager {
       $$RemindersTableTableManager(_db, _db.reminders);
   $$AdherenceLogsTableTableManager get adherenceLogs =>
       $$AdherenceLogsTableTableManager(_db, _db.adherenceLogs);
+  $$PendingDeletionsTableTableManager get pendingDeletions =>
+      $$PendingDeletionsTableTableManager(_db, _db.pendingDeletions);
 }

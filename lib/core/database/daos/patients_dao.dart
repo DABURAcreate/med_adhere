@@ -72,6 +72,42 @@ class PatientsDao extends DatabaseAccessor<AppDatabase>
   Stream<List<Patient>> watchPatientsByClinic(String clinicName) =>
       (select(patients)..where((p) => p.clinicName.equals(clinicName))).watch();
 
+  /// Whether a patient row falls inside the given worker's clinic.
+  ///
+  /// Deliberately more forgiving than [getPatientsByClinic]:
+  ///   • the comparison is trimmed and case-insensitive, so "Mbombela Clinic"
+  ///     and "mbombela clinic " are the same clinic;
+  ///   • patients with no clinic recorded are included. `clinic_name` only
+  ///     arrived in schema v4 and stays null whenever the registering worker
+  ///     has no clinic set, so an exact match silently hides patients that do
+  ///     belong to this caseload.
+  ///
+  /// A patient stamped with a *different* clinic is still excluded, so
+  /// clinic-level separation survives.
+  Expression<bool> _inClinic($PatientsTable p, String clinicName) {
+    final needle = clinicName.trim().toLowerCase();
+    return p.clinicName.isNull() |
+        p.clinicName.trim().equals('') |
+        p.clinicName.lower().trim().equals(needle);
+  }
+
+  /// Fetch the patients a worker at [clinicName] should see.
+  Future<List<Patient>> getPatientsForClinic(String clinicName) =>
+      (select(patients)..where((p) => _inClinic(p, clinicName))).get();
+
+  /// Watch the patients a worker at [clinicName] should see — live stream
+  /// behind the worker patient list and dashboard.
+  Stream<List<Patient>> watchPatientsForClinic(String clinicName) =>
+      (select(patients)..where((p) => _inClinic(p, clinicName))).watch();
+
+  /// Fetch a patient by their Firestore document id.
+  ///
+  /// This is the identity SyncService matches on when a document arrives from
+  /// another device, since local ids are not comparable across devices.
+  Future<Patient?> getPatientByRemoteId(String remoteId) =>
+      (select(patients)..where((p) => p.remoteId.equals(remoteId)))
+          .getSingleOrNull();
+
   /// Fetch all patients that have not yet been synced to the backend.
   /// Called by sync_service.dart when connectivity is restored.
   Future<List<Patient>> getUnsyncedPatients() =>
@@ -88,6 +124,15 @@ class PatientsDao extends DatabaseAccessor<AppDatabase>
   /// e.g. updatePatientFields(id, PatientsCompanion(riskLevel: Value('high')))
   Future<int> updatePatientFields(int id, PatientsCompanion fields) =>
       (update(patients)..where((p) => p.id.equals(id))).write(fields);
+
+  /// Record the Firestore document id for a patient.
+  ///
+  /// Deliberately leaves `updatedAt` alone: learning a row's remote id is
+  /// bookkeeping, not an edit, and bumping the timestamp would make the row
+  /// look newer than the document it was just matched against.
+  Future<int> setRemoteId(int id, String remoteId) =>
+      (update(patients)..where((p) => p.id.equals(id)))
+          .write(PatientsCompanion(remoteId: Value(remoteId)));
 
   /// Mark a patient as synced after a successful backend upload.
   Future<int> markAsSynced(int id) => updatePatientFields(

@@ -17,10 +17,12 @@ class ReportRepository {
   // ── Patient list ────────────────────────────────────────────────────────────
 
   Future<List<Patient>> getClinicPatients(String? clinicName) async {
-    if (clinicName == null || clinicName.isEmpty) {
+    if (clinicName == null || clinicName.trim().isEmpty) {
       return _db.patientsDao.getAllPatients();
     }
-    return _db.patientsDao.getPatientsByClinic(clinicName);
+    // Same inclusive match as the worker patient list, so a report covers
+    // exactly the caseload the worker can see.
+    return _db.patientsDao.getPatientsForClinic(clinicName);
   }
 
   // ── Per-patient rows: (date × medication) ──────────────────────────────────

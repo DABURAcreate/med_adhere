@@ -87,6 +87,12 @@ class MedicationsDao extends DatabaseAccessor<AppDatabase>
           .get();
 
   /// Fetch all unsynced medications — called by sync_service.dart.
+  /// Fetch a medication by its Firestore document id — see
+  /// [PatientsDao.getPatientByRemoteId].
+  Future<Medication?> getMedicationByRemoteId(String remoteId) =>
+      (select(medications)..where((m) => m.remoteId.equals(remoteId)))
+          .getSingleOrNull();
+
   Future<List<Medication>> getUnsyncedMedications() =>
       (select(medications)..where((m) => m.isSynced.equals(false))).get();
 
@@ -123,6 +129,12 @@ class MedicationsDao extends DatabaseAccessor<AppDatabase>
   );
 
   /// Mark a medication as synced after backend upload.
+  /// Record the Firestore document id for a medication, without touching
+  /// `updatedAt` — see [PatientsDao.setRemoteId].
+  Future<int> setRemoteId(int id, String remoteId) =>
+      (update(medications)..where((m) => m.id.equals(id)))
+          .write(MedicationsCompanion(remoteId: Value(remoteId)));
+
   Future<int> markAsSynced(int id) => updateMedicationFields(
     id,
     MedicationsCompanion(

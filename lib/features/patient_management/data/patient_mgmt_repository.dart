@@ -2,9 +2,12 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/notifications/notification_service.dart';
 import '../../../core/utils/constants.dart';
+import '../../../providers/session_provider.dart';
 
 /// Data for updating one medication's schedule from MedicationScheduleScreen.
 class MedScheduleEntry {
@@ -57,15 +60,55 @@ final class RegistrationFailure extends RegistrationResult {
   const RegistrationFailure(this.message);
 }
 
-/// Handles healthcare-worker operations: registering patients and saving their
-/// medication schedules to both the local Drift DB and Firestore.
+/// Outcome of [PatientMgmtRepository.deletePatient].
+sealed class DeletionResult {
+  const DeletionResult();
+}
+
+/// The patient is gone locally. [remoteCleared] is true when the Firestore
+/// documents went with them, false when the device was offline (or the write
+/// failed) and the cleanup was queued in `pending_deletions` for SyncService.
+final class DeletionSuccess extends DeletionResult {
+  final bool remoteCleared;
+  const DeletionSuccess({required this.remoteCleared});
+}
+
+final class DeletionFailure extends DeletionResult {
+  final String message;
+  const DeletionFailure(this.message);
+}
+
+/// Handles healthcare-worker operations: registering patients, saving their
+/// medication schedules, and deleting patients, across both the local Drift DB
+/// and Firestore.
 class PatientMgmtRepository {
   final AppDatabase _db;
+  final SessionProvider _session;
   final FirebaseFirestore? _firestore;
 
-  PatientMgmtRepository({required AppDatabase db})
-      : _db = db,
-        _firestore = kFirebaseConfigured ? FirebaseFirestore.instance : null;
+  PatientMgmtRepository({
+    required AppDatabase db,
+    required SessionProvider session,
+  })  : _db = db,
+        _session = session,
+        _firestore = _resolveFirestore();
+
+  /// Resolves the Firestore instance, or null when it is unavailable.
+  ///
+  /// `FirebaseFirestore.instance` throws if `Firebase.initializeApp` has not
+  /// run, which is the case under `flutter test`. Treating that as "no
+  /// remote" keeps the repository constructible without Firebase and lets
+  /// every write fall back to its offline path, rather than failing at
+  /// construction. Kept as a field, not a getter, so null-checks on
+  /// `_firestore` still promote.
+  static FirebaseFirestore? _resolveFirestore() {
+    if (!kFirebaseConfigured) return null;
+    try {
+      return FirebaseFirestore.instance;
+    } catch (_) {
+      return null;
+    }
+  }
 
   // ── Public API ─────────────────────────────────────────────────────────────
 
@@ -247,6 +290,151 @@ class PatientMgmtRepository {
     });
   }
 
+  // ── Deletion ───────────────────────────────────────────────────────────────
+
+  /// Permanently deletes [patientId] and everything belonging to them.
+  ///
+  /// Only a signed-in healthcare worker may do this. The `/worker/*` route
+  /// guard already keeps patients off the calling screens, but the check is
+  /// repeated here so the rule holds for any future caller too. It throws
+  /// rather than using `assert`, because `assert` is stripped from release
+  /// builds and this operation is irreversible.
+  ///
+  /// Local work happens in a single transaction:
+  ///   1. read the patient's reminders (and activation code) while they still
+  ///      exist, since the cascade is about to remove them,
+  ///   2. cancel every scheduled notification by its stored notification ID,
+  ///   3. queue the remote cleanup in `pending_deletions`,
+  ///   4. delete the patient row, letting the existing foreign key cascades
+  ///      take their medications, reminders and adherence logs.
+  ///
+  /// Firestore is handled *after* the transaction commits — network I/O has no
+  /// place inside a DB transaction, and the local delete must not be held
+  /// hostage to connectivity. When the remote delete succeeds the queue entry
+  /// is marked synced; when it fails the entry stays pending and SyncService
+  /// retries on the next online transition.
+  Future<DeletionResult> deletePatient(int patientId) async {
+    if (!_session.isWorker) {
+      throw StateError(
+        'Only a healthcare worker may delete a patient '
+        '(current role: ${_session.role?.name ?? 'none'}).',
+      );
+    }
+
+    try {
+      final patient = await _db.patientsDao.getPatientById(patientId);
+      if (patient == null) {
+        return const DeletionFailure('Patient not found.');
+      }
+      final activationCode = patient.activationCode;
+
+      await _db.runInTransaction(() async {
+        // Cancel notifications before the cascade removes the rows holding
+        // their IDs — afterwards there is no way to address them.
+        //
+        // Best-effort per reminder: a failed cancel is logged and skipped
+        // rather than aborting the delete. A stale notification pointing at a
+        // patient who no longer exists is a far smaller problem than a
+        // patient the worker cannot remove, and the OS drops it on the next
+        // reschedule anyway.
+        final reminders = await _db.remindersDao
+            .getRemindersWithNotificationId(patientId);
+        for (final r in reminders) {
+          final notificationId = r.notificationId;
+          if (notificationId == null) continue;
+          try {
+            await NotificationService.cancelReminder(notificationId);
+          } catch (e) {
+            debugPrint(
+              '[PatientMgmt] Could not cancel notification $notificationId: $e',
+            );
+          }
+        }
+
+        // Queue the remote cleanup while the data to drive it is still known.
+        await _db.pendingDeletionsDao.enqueue(
+          PendingDeletionsCompanion(
+            patientId: Value(patientId),
+            activationCode: Value(activationCode),
+            deletedAt: Value(DateTime.now()),
+            isSynced: const Value(false),
+          ),
+        );
+
+        // Cascades remove medications, reminders and adherence_logs.
+        await _db.patientsDao.deletePatient(patientId);
+      });
+
+      debugPrint('[PatientMgmt] Deleted patient $patientId locally.');
+
+      // Mirror to Firestore when possible; stay queued when not.
+      final remoteCleared = await _deleteFromFirestore(
+        patientId: patientId,
+        activationCode: activationCode,
+      );
+
+      if (remoteCleared) {
+        final queued = await _db.pendingDeletionsDao.getUnsynced();
+        for (final d in queued.where((d) => d.patientId == patientId)) {
+          await _db.pendingDeletionsDao.markAsSynced(d.id);
+        }
+      }
+
+      return DeletionSuccess(remoteCleared: remoteCleared);
+    } catch (e) {
+      return DeletionFailure('Could not delete patient: $e');
+    }
+  }
+
+  /// Removes a patient's Firestore documents. Returns false when the work
+  /// could not be done (offline, Firebase not configured, or a failed write),
+  /// leaving the `pending_deletions` entry for SyncService to retry.
+  ///
+  /// Child documents are found by their `patientId` field rather than by ID,
+  /// because the local rows that carried those IDs are already gone.
+  Future<bool> _deleteFromFirestore({
+    required int patientId,
+    required String? activationCode,
+  }) async {
+    final fs = _firestore;
+    if (fs == null) return false;
+
+    try {
+      final batch = fs.batch();
+
+      batch.delete(fs.collection(kColPatients).doc(patientId.toString()));
+
+      for (final col in [
+        kColMedications,
+        kColReminders,
+        kColAdherenceLogs,
+      ]) {
+        final snap = await fs
+            .collection(col)
+            .where('patientId', isEqualTo: patientId)
+            .get();
+        for (final doc in snap.docs) {
+          batch.delete(doc.reference);
+        }
+      }
+
+      if (activationCode != null && activationCode.isNotEmpty) {
+        batch.delete(fs.collection(kColActivationCodes).doc(activationCode));
+      }
+
+      await batch.commit();
+      debugPrint(
+        '[PatientMgmt] Cleared Firestore documents for patient $patientId.',
+      );
+      return true;
+    } catch (e) {
+      debugPrint(
+        '[PatientMgmt] Firestore cleanup for patient $patientId deferred: $e',
+      );
+      return false;
+    }
+  }
+
   // ── Helpers ────────────────────────────────────────────────────────────────
 
   /// Returns a 5-digit string that does not yet exist in the
@@ -316,6 +504,9 @@ class PatientMgmtRepository {
     );
 
     await batch1.commit();
+    // The document id is this row's identity on every other device, so record
+    // it now rather than waiting for SyncService to push the row again.
+    await _db.patientsDao.setRemoteId(patientId, patientId.toString());
     await _db.patientsDao.markAsSynced(patientId);
 
     // Batch 2: medications.
@@ -328,6 +519,7 @@ class PatientMgmtRepository {
           {
             'localId': m.id,
             'patientId': patientId,
+            'patientRemoteId': patientId.toString(),
             'name': m.name,
             'dosage': m.dosage,
             'frequency': m.frequency,
@@ -342,6 +534,7 @@ class PatientMgmtRepository {
       }
       await batch2.commit();
       for (final m in meds) {
+        await _db.medicationsDao.setRemoteId(m.id, m.id.toString());
         await _db.medicationsDao.markAsSynced(m.id);
       }
     }
@@ -357,8 +550,11 @@ class PatientMgmtRepository {
           {
             'localId': r.id,
             'patientId': patientId,
+            'patientRemoteId': patientId.toString(),
             'medicationId': r.medicationId,
+            'medicationRemoteId': r.medicationId.toString(),
             'scheduledTime': r.scheduledTime,
+            'graceMinutes': r.graceMinutes,
             'deliveryChannel': r.deliveryChannel,
             'isActive': r.isActive,
             'createdAt': serverNow,
@@ -369,6 +565,7 @@ class PatientMgmtRepository {
       }
       await batch3.commit();
       for (final r in reminders) {
+        await _db.remindersDao.setRemoteId(r.id, r.id.toString());
         await _db.remindersDao.markAsSynced(r.id);
       }
     }

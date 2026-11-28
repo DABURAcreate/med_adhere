@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/sync/sync_service.dart';
 import '../../../core/utils/constants.dart';
 import '../../risk_assessment/domain/risk_engine.dart';
 import '../../risk_assessment/domain/risk_model.dart';
@@ -13,12 +16,34 @@ import '../domain/today_dose_item.dart';
 class AdherenceRepository {
   final AppDatabase _db;
   final RiskEngine _riskEngine;
+  final SyncService? _sync;
 
+  /// [sync] is optional so the repository can be built without a backend — in
+  /// tests, and in any build where Firebase is absent. When it is missing,
+  /// logged doses simply stay `isSynced = false` for the next cycle to collect.
   const AdherenceRepository({
     required AppDatabase db,
     required RiskEngine riskEngine,
+    SyncService? sync,
   })  : _db = db,
-        _riskEngine = riskEngine;
+        _riskEngine = riskEngine,
+        _sync = sync;
+
+  /// Pushes a freshly logged dose without making the caller wait for it.
+  ///
+  /// A dose log is the one piece of data the worker's dashboard genuinely
+  /// cannot be late with, and waiting for a connectivity flip meant a phone
+  /// that never went offline never sent anything at all.
+  ///
+  /// Deliberately not awaited: tapping "Taken" must not block on the network.
+  /// [SyncService.sync] returns rather than throws, and no-ops when offline or
+  /// unconfigured, so there is nothing to handle here — the row keeps
+  /// `isSynced = false` and the existing queue carries it.
+  void _pushInBackground() {
+    final sync = _sync;
+    if (sync == null) return;
+    unawaited(sync.sync());
+  }
 
   // ── Today dose stream ─────────────────────────────────────────────────────
 
@@ -61,6 +86,10 @@ class AdherenceRepository {
       final items = <TodayDoseItem>[];
 
       for (final med in meds) {
+        // Keep today's list in step with the auto-mark pass: a course that
+        // has not started, or has already ended, contributes no dose today.
+        if (!_isPrescribedOn(med, dayStart)) continue;
+
         final medReminders = remindersByMed[med.id] ?? [];
 
         if (medReminders.isEmpty) {
@@ -74,24 +103,19 @@ class AdherenceRepository {
             medicationName: med.name,
             doseTime: '--:--',
             reminderId: null,
-            status: _toDoseStatus(log?.status),
+            status: _resolveStatus(
+              log: log,
+              scheduledAt: scheduledAt,
+              graceMinutes: kDefaultGraceMinutes,
+            ),
             scheduledAt: scheduledAt,
+            graceMinutes: kDefaultGraceMinutes,
             loggedAt: log?.takenAt ?? log?.updatedAt,
             logId: log?.id,
           ));
         } else {
           for (final r in medReminders) {
-            final parts = r.scheduledTime.split(':');
-            final hour = int.tryParse(parts[0]) ?? 0;
-            final minute =
-                parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
-            final scheduledAt = DateTime(
-              today.year,
-              today.month,
-              today.day,
-              hour,
-              minute,
-            );
+            final scheduledAt = _slotFor(dayStart, r.scheduledTime);
             final key = '${med.id}_${scheduledAt.millisecondsSinceEpoch}';
             final log = logByKey[key];
             items.add(TodayDoseItem(
@@ -100,8 +124,13 @@ class AdherenceRepository {
               medicationName: med.name,
               doseTime: r.scheduledTime,
               reminderId: r.id,
-              status: _toDoseStatus(log?.status),
+              status: _resolveStatus(
+                log: log,
+                scheduledAt: scheduledAt,
+                graceMinutes: r.graceMinutes,
+              ),
               scheduledAt: scheduledAt,
+              graceMinutes: r.graceMinutes,
               loggedAt: log?.takenAt ?? log?.updatedAt,
               logId: log?.id,
             ));
@@ -115,6 +144,8 @@ class AdherenceRepository {
       debugPrint(
         '[Adherence] watchTodayDoses emitting ${items.length} items'
         ' (taken=${items.where((i) => i.status == DoseStatus.taken).length}'
+        ', late=${items.where((i) => i.status == DoseStatus.late).length}'
+        ', skipped=${items.where((i) => i.status == DoseStatus.skipped).length}'
         ', missed=${items.where((i) => i.status == DoseStatus.missed).length}'
         ', pending=${items.where((i) => i.status == DoseStatus.pending).length})',
       );
@@ -122,22 +153,81 @@ class AdherenceRepository {
     }
   }
 
-  static DoseStatus _toDoseStatus(String? dbStatus) {
-    switch (dbStatus) {
-      case kStatusTaken:
-      case kStatusLate:
-        return DoseStatus.taken;
-      case kStatusMissed:
-      case kStatusSkipped:
-        return DoseStatus.missed;
-      default:
-        return DoseStatus.pending;
+  /// Builds the exact DateTime for an "HH:mm" slot on [day].
+  static DateTime _slotFor(DateTime day, String scheduledTime) {
+    final parts = scheduledTime.split(':');
+    final hour = int.tryParse(parts[0]) ?? 0;
+    final minute = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+    return DateTime(day.year, day.month, day.day, hour, minute);
+  }
+
+  /// Whether [med] was actually prescribed on [day].
+  ///
+  /// `isActive` alone says nothing about *when* a course runs, so without this
+  /// a dose slot gets invented for every day in the lookback window —
+  /// including days before the patient was put on the medication. Those
+  /// phantom slots would then be auto-marked missed and would drag the risk
+  /// score down for a course that had not started.
+  ///
+  /// Dates are stored as ISO `yyyy-MM-dd`; an unparseable or absent
+  /// startDate is treated as "always on", matching the lenient behaviour of
+  /// the rest of the schedule code.
+  static bool _isPrescribedOn(Medication med, DateTime day) {
+    final dayDate = DateTime(day.year, day.month, day.day);
+
+    final start = DateTime.tryParse(med.startDate);
+    if (start != null) {
+      final startDate = DateTime(start.year, start.month, start.day);
+      if (dayDate.isBefore(startDate)) return false;
     }
+
+    final endRaw = med.endDate;
+    if (endRaw != null && endRaw.isNotEmpty) {
+      final end = DateTime.tryParse(endRaw);
+      if (end != null) {
+        final endDate = DateTime(end.year, end.month, end.day);
+        if (dayDate.isAfter(endDate)) return false;
+      }
+    }
+
+    return true;
+  }
+
+  /// Resolves the card status for one slot.
+  ///
+  /// An unlogged slot whose window has already shut reads as
+  /// [DoseStatus.missed] straight away, rather than sitting on a stale
+  /// pending card until the next auto-mark pass writes the row. The pass
+  /// follows within [kDoseWindowCheckInterval] and agrees with what was
+  /// already on screen, so the card does not change under the patient.
+  static DoseStatus _resolveStatus({
+    required AdherenceLog? log,
+    required DateTime scheduledAt,
+    required int graceMinutes,
+  }) {
+    if (log == null) {
+      final windowEnd = scheduledAt.add(Duration(minutes: graceMinutes));
+      return DateTime.now().isAfter(windowEnd)
+          ? DoseStatus.missed
+          : DoseStatus.pending;
+    }
+    return switch (log.status) {
+      kStatusTaken => DoseStatus.taken,
+      kStatusLate => DoseStatus.late,
+      kStatusSkipped => DoseStatus.skipped,
+      kStatusMissed => DoseStatus.missed,
+      _ => DoseStatus.pending,
+    };
   }
 
   // ── Home-screen dose actions ──────────────────────────────────────────────
 
   /// Marks a specific dose slot as taken.
+  ///
+  /// Records [kStatusTaken] when the dose is logged inside its window and
+  /// [kStatusLate] once the window has shut, with the overshoot stored in
+  /// `minutesLate`. The risk engine counts both as adherent; the distinction
+  /// is kept for reports.
   ///
   /// Checks whether the exact slot (patientId + medicationId + scheduledAt)
   /// already has a log. If it does, this is a no-op — the card is already
@@ -148,6 +238,7 @@ class AdherenceRepository {
     required int medicationId,
     required DateTime scheduledAt,
     int? reminderId,
+    int graceMinutes = kDefaultGraceMinutes,
   }) async {
     final existing = await _db.adherenceLogsDao.getLogForScheduledDose(
       patientId: patientId,
@@ -162,33 +253,48 @@ class AdherenceRepository {
     }
 
     final now = DateTime.now();
+    final windowEnd = scheduledAt.add(Duration(minutes: graceMinutes));
+    final isLate = now.isAfter(windowEnd);
+    final status = isLate ? kStatusLate : kStatusTaken;
+
     debugPrint(
-      '[Adherence] markDoseTaken: inserting log for med=$medicationId at $scheduledAt',
+      '[Adherence] markDoseTaken: inserting $status log for med=$medicationId'
+      ' at $scheduledAt (window closed $windowEnd)',
     );
     await _db.adherenceLogsDao.insertLog(
       AdherenceLogsCompanion(
         patientId: Value(patientId),
         medicationId: Value(medicationId),
         reminderId: Value(reminderId),
-        status: const Value(kStatusTaken),
+        status: Value(status),
         scheduledAt: Value(scheduledAt),
         takenAt: Value(now),
+        minutesLate: Value(
+          isLate ? now.difference(scheduledAt).inMinutes : null,
+        ),
         isManualEntry: const Value(true),
         isSynced: const Value(false),
       ),
     );
     await _db.medicationsDao.decrementStock(medicationId);
     await _riskEngine.calculate(patientId);
+    _pushInBackground();
   }
 
-  /// Marks a specific dose slot as missed.
+  /// Marks a specific dose slot as skipped — a deliberate patient decision,
+  /// which the risk engine excludes from the adherence denominator.
   ///
-  /// Same guard as [markDoseTaken] — already-logged slots are skipped.
-  Future<void> markDoseMissed({
+  /// Same guard as [markDoseTaken] — already-logged slots are left alone.
+  ///
+  /// There is deliberately no manual counterpart for 'missed': a miss is only
+  /// ever recorded by [autoMarkPastDoses], once a dose window has closed with
+  /// nothing logged against it.
+  Future<void> markDoseSkipped({
     required int patientId,
     required int medicationId,
     required DateTime scheduledAt,
     int? reminderId,
+    String? note,
   }) async {
     final existing = await _db.adherenceLogsDao.getLogForScheduledDose(
       patientId: patientId,
@@ -197,26 +303,28 @@ class AdherenceRepository {
     );
     if (existing != null) {
       debugPrint(
-        '[Adherence] markDoseMissed: slot already logged (id=${existing.id}), skipping',
+        '[Adherence] markDoseSkipped: slot already logged (id=${existing.id}), skipping',
       );
       return;
     }
 
     debugPrint(
-      '[Adherence] markDoseMissed: inserting log for med=$medicationId at $scheduledAt',
+      '[Adherence] markDoseSkipped: inserting log for med=$medicationId at $scheduledAt',
     );
     await _db.adherenceLogsDao.insertLog(
       AdherenceLogsCompanion(
         patientId: Value(patientId),
         medicationId: Value(medicationId),
         reminderId: Value(reminderId),
-        status: const Value(kStatusMissed),
+        status: const Value(kStatusSkipped),
         scheduledAt: Value(scheduledAt),
+        note: Value(note),
         isManualEntry: const Value(true),
         isSynced: const Value(false),
       ),
     );
     await _riskEngine.calculate(patientId);
+    _pushInBackground();
   }
 
   // ── Queries ────────────────────────────────────────────────────────────────
@@ -256,6 +364,11 @@ class AdherenceRepository {
 
   /// Records a new dose event with the given [status].
   /// Re-calculates risk after the insert and returns the updated [RiskResult].
+  ///
+  /// Low-level primitive — prefer [markDoseTaken] / [markDoseSkipped] from the
+  /// UI, as they resolve taken-vs-late from the dose window. Do not pass
+  /// [kStatusMissed] here from a patient-facing path; misses belong to
+  /// [autoMarkPastDoses].
   Future<RiskResult> logDose({
     required int patientId,
     required int medicationId,
@@ -290,41 +403,61 @@ class AdherenceRepository {
       await _db.medicationsDao.decrementStock(medicationId);
     }
 
-    return _riskEngine.calculate(patientId);
+    final result = await _riskEngine.calculate(patientId);
+    _pushInBackground();
+    return result;
   }
 
   Future<RiskResult> markTaken(int logId, int patientId,
       {DateTime? takenAt}) async {
     await _db.adherenceLogsDao.markAsTaken(logId, takenAt: takenAt);
-    return _riskEngine.calculate(patientId);
+    final result = await _riskEngine.calculate(patientId);
+    _pushInBackground();
+    return result;
   }
 
   Future<RiskResult> markSkipped(int logId, int patientId,
       {String? note}) async {
     await _db.adherenceLogsDao.markAsSkipped(logId, note: note);
-    return _riskEngine.calculate(patientId);
+    final result = await _riskEngine.calculate(patientId);
+    _pushInBackground();
+    return result;
   }
 
-  Future<RiskResult> markMissed(int logId, int patientId) async {
-    await _db.adherenceLogsDao.markAsMissed(logId);
-    return _riskEngine.calculate(patientId);
-  }
+  // There is no markMissed counterpart on purpose. A miss is not a patient
+  // action — it is the absence of one, recorded by [autoMarkPastDoses] once
+  // the dose window has closed.
 
   // ── Auto-mark missed ──────────────────────────────────────────────────────
 
   /// Scans the last [lookbackDays] days for dose slots that were never logged
-  /// and inserts "missed" records for each one that has passed the [grace]
-  /// window.  Called once per session start so the risk engine stays accurate
-  /// even when the patient doesn't open the app every day.
+  /// and inserts a 'missed' record for every one whose window has closed.
+  ///
+  /// This is the *only* path that records a miss. A slot is marked missed when
+  /// both hold:
+  ///   - now is past `scheduledAt + graceMinutes` for that reminder, and
+  ///   - no log exists for (patientId, medicationId, scheduledAt).
+  ///
+  /// Each reminder contributes its own `graceMinutes`, so a dose with a
+  /// generous window is not marked missed on the same clock as a tight one.
+  /// Medications with no reminder row use [kDefaultGraceMinutes] against
+  /// their midnight fallback slot.
+  ///
+  /// Inserts go through `insertOrIgnore` on the
+  /// (patientId, medicationId, scheduledAt) unique key, so a replay — or two
+  /// passes racing on the same slot — cannot duplicate a row.
+  ///
+  /// Called at startup, after login, when the home screen loads, and on a
+  /// periodic timer by [DoseWindowMonitor] so a window closing mid-session is
+  /// caught without a restart. Re-runs the risk engine whenever it writes
+  /// anything, keeping `riskLevel` and `riskScore` on the patient row correct.
   ///
   /// Returns the number of auto-inserted logs.
   Future<int> autoMarkPastDoses(
     int patientId, {
-    Duration grace = const Duration(hours: 4),
     int lookbackDays = 7,
   }) async {
     final now = DateTime.now();
-    final cutoff = now.subtract(grace);
     final meds =
         await _db.medicationsDao.getActiveMedicationsForPatient(patientId);
     final reminders =
@@ -342,44 +475,43 @@ class AdherenceRepository {
       final dayDate = DateTime(day.year, day.month, day.day);
 
       for (final med in meds) {
+        // A day outside the prescription's date range has no dose to miss.
+        if (!_isPrescribedOn(med, dayDate)) continue;
+
         final medReminders = remindersByMed[med.id] ?? [];
+
+        // Each slot carries the grace window of the reminder that produced
+        // it, so the cutoff is per-dose rather than global.
         final slotsToCheck = medReminders.isEmpty
-            ? [dayDate] // one midnight slot per medication
-            : medReminders.map((r) {
-                final parts = r.scheduledTime.split(':');
-                final h = int.tryParse(parts[0]) ?? 0;
-                final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
-                return DateTime(dayDate.year, dayDate.month, dayDate.day, h, m);
-              }).toList();
+            ? [(slot: dayDate, reminderId: null, grace: kDefaultGraceMinutes)]
+            : medReminders
+                .map((r) => (
+                      slot: _slotFor(dayDate, r.scheduledTime),
+                      reminderId: r.id,
+                      grace: r.graceMinutes,
+                    ))
+                .toList();
 
-        for (final scheduledAt in slotsToCheck) {
-          // Only mark slots that are past the grace window.
-          if (!scheduledAt.isBefore(cutoff)) continue;
+        for (final entry in slotsToCheck) {
+          // Only mark a dose once its own window has closed.
+          final windowEnd =
+              entry.slot.add(Duration(minutes: entry.grace));
+          if (!now.isAfter(windowEnd)) continue;
 
-          final existing =
-              await _db.adherenceLogsDao.getLogForScheduledDose(
+          final existing = await _db.adherenceLogsDao.getLogForScheduledDose(
             patientId: patientId,
             medicationId: med.id,
-            scheduledAt: scheduledAt,
+            scheduledAt: entry.slot,
           );
           if (existing != null) continue;
-
-          final matchedReminder = medReminders.isEmpty
-              ? null
-              : reminders
-                  .where((r) =>
-                      r.medicationId == med.id &&
-                      '${scheduledAt.hour.toString().padLeft(2, "0")}:${scheduledAt.minute.toString().padLeft(2, "0")}' ==
-                          r.scheduledTime)
-                  .firstOrNull;
 
           await _db.adherenceLogsDao.insertLog(
             AdherenceLogsCompanion(
               patientId: Value(patientId),
               medicationId: Value(med.id),
-              reminderId: Value(matchedReminder?.id),
+              reminderId: Value(entry.reminderId),
               status: const Value(kStatusMissed),
-              scheduledAt: Value(scheduledAt),
+              scheduledAt: Value(entry.slot),
               isManualEntry: const Value(false),
               isSynced: const Value(false),
             ),
@@ -390,8 +522,11 @@ class AdherenceRepository {
     }
 
     if (count > 0) {
-      debugPrint('[Adherence] Auto-marked $count missed dose(s) for patient $patientId.');
+      debugPrint(
+        '[Adherence] Auto-marked $count missed dose(s) for patient $patientId.',
+      );
       await _riskEngine.calculate(patientId);
+      _pushInBackground();
     }
     return count;
   }

@@ -8,6 +8,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/utils/constants.dart';
 import '../../patient/data/adherence_repository.dart';
 import '../data/patient_mgmt_repository.dart';
+import '../widgets/delete_patient_dialog.dart';
 
 // ── Colour palette (mirrors patient_list_screen) ──────────────────────────────
 const kP1 = Color(0xFF6AA9CB);
@@ -38,6 +39,9 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
   List<AdherenceLog> _last14DayLogs = [];
 
   bool _riskExpanded = false;
+
+  /// True while a delete is in flight, so the action cannot be double-tapped.
+  bool _deleting = false;
 
   @override
   void initState() {
@@ -912,16 +916,85 @@ class _PatientDetailScreenState extends State<PatientDetailScreen> {
           color: kP4,
           onTap: () => context.push(AppRoutes.caregiverLink),
         ),
+        const SizedBox(height: 10),
+        // Destructive, so it sits last and is styled apart from the rest.
+        _actionButton(
+          icon: Icons.delete_forever_rounded,
+          label: l10n.deletePatient,
+          color: const Color(0xFFB91C1C),
+          onTap: _deleting ? null : _confirmAndDelete,
+        ),
       ],
     ),
   );
+  }
+
+  // ── Delete ────────────────────────────────────────────────────────────────────
+
+  /// Confirms, deletes, then returns to the patient list with a snackbar.
+  ///
+  /// The snackbar distinguishes a fully-synced delete from one queued for
+  /// later, so the worker knows whether the clinic's other devices have caught
+  /// up yet.
+  Future<void> _confirmAndDelete() async {
+    final patient = _patient;
+    if (patient == null) return;
+
+    final confirmed = await confirmDeletePatient(
+      context,
+      patientName: patient.fullName,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _deleting = true);
+
+    final repo = context.read<PatientMgmtRepository>();
+    final result = await repo.deletePatient(patient.id);
+
+    if (!mounted) return;
+    setState(() => _deleting = false);
+
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+
+    switch (result) {
+      case DeletionSuccess(:final remoteCleared):
+        // Leave the detail route first — it points at a patient that no
+        // longer exists, so staying would just show the not-found state.
+        // The snackbar rides on the root ScaffoldMessenger, so it survives
+        // this screen going away and lands on the list.
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          // Reached by deep link with nothing to pop back to.
+          context.go(AppRoutes.patientList);
+        }
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              remoteCleared
+                  ? l10n.patientDeleted(patient.fullName)
+                  : l10n.patientDeletedQueued(patient.fullName),
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      case DeletionFailure(:final message):
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(l10n.patientDeleteFailed(message)),
+            backgroundColor: const Color(0xFFB91C1C),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
   }
 
   Widget _actionButton({
     required IconData icon,
     required String label,
     required Color color,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
   }) =>
       OutlinedButton.icon(
         onPressed: onTap,

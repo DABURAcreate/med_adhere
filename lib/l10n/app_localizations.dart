@@ -980,18 +980,6 @@ abstract class AppLocalizations {
   /// **'Full Name'**
   String get summaryFullName;
 
-  /// No description provided for @patientActivationCode.
-  ///
-  /// In en, this message translates to:
-  /// **'Patient Activation Code'**
-  String get patientActivationCode;
-
-  /// No description provided for @activationCodeHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Give this code to the patient to activate their account'**
-  String get activationCodeHint;
-
   /// No description provided for @copyCode.
   ///
   /// In en, this message translates to:
@@ -1039,12 +1027,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Registration failed: {error}'**
   String registrationFailed(String error);
-
-  /// No description provided for @codeCopied.
-  ///
-  /// In en, this message translates to:
-  /// **'Code copied to clipboard'**
-  String get codeCopied;
 
   /// No description provided for @activationCodeCopied.
   ///
@@ -1886,12 +1868,6 @@ abstract class AppLocalizations {
   /// **'REGISTER'**
   String get navWorkerRegister;
 
-  /// No description provided for @scheduledLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Scheduled: '**
-  String get scheduledLabel;
-
   /// No description provided for @loggedAtLabel.
   ///
   /// In en, this message translates to:
@@ -1904,17 +1880,203 @@ abstract class AppLocalizations {
   /// **'TAKEN'**
   String get takenButton;
 
-  /// No description provided for @missedButton.
+  /// No description provided for @skipped.
   ///
   /// In en, this message translates to:
-  /// **'MISSED'**
-  String get missedButton;
+  /// **'Skipped'**
+  String get skipped;
 
-  /// No description provided for @statusOverdue.
+  /// No description provided for @statusLate.
   ///
   /// In en, this message translates to:
-  /// **'Overdue'**
-  String get statusOverdue;
+  /// **'Late'**
+  String get statusLate;
+
+  /// No description provided for @statusClosingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Closing soon'**
+  String get statusClosingSoon;
+
+  /// No description provided for @doseWindowLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Window: '**
+  String get doseWindowLabel;
+
+  /// The time range a dose may still be taken in, e.g. 08:00 – 09:00.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end}'**
+  String doseWindowRange(String start, String end);
+
+  /// No description provided for @windowClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Window closed — marked missed automatically'**
+  String get windowClosed;
+
+  /// Explains why a missed dose card is read-only.
+  ///
+  /// In en, this message translates to:
+  /// **'Window closed at {time} — marked missed automatically'**
+  String windowClosedAt(String time);
+
+  /// No description provided for @deletePatient.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete patient'**
+  String get deletePatient;
+
+  /// No description provided for @deletePatientTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete patient?'**
+  String get deletePatientTitle;
+
+  /// First-step warning in the delete-patient dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'This permanently deletes {name} and their entire dose history — every medication, reminder and adherence record. This cannot be undone.'**
+  String deletePatientWarning(String name);
+
+  /// No description provided for @deletePatientContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get deletePatientContinue;
+
+  /// No description provided for @deletePatientConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you certain?'**
+  String get deletePatientConfirmTitle;
+
+  /// Second-step confirmation in the delete-patient dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Delete to remove {name} for good. Their adherence history cannot be recovered afterwards.'**
+  String deletePatientConfirmWarning(String name);
+
+  /// No description provided for @deletePatientConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get deletePatientConfirmAction;
+
+  /// Snackbar shown after a patient is deleted and synced.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was deleted.'**
+  String patientDeleted(String name);
+
+  /// Snackbar shown when the deletion was queued for sync.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was deleted. Cloud records will be removed when you are back online.'**
+  String patientDeletedQueued(String name);
+
+  /// Snackbar shown when deletion failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete patient: {error}'**
+  String patientDeleteFailed(String error);
+
+  /// No description provided for @deletePatientHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press a patient to delete'**
+  String get deletePatientHint;
+
+  /// No description provided for @clinicSyncSyncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating clinic data…'**
+  String get clinicSyncSyncing;
+
+  /// No description provided for @clinicSyncLoadingPatients.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your clinic\'s patients…'**
+  String get clinicSyncLoadingPatients;
+
+  /// Last-synced line on the worker dashboard and patient list.
+  ///
+  /// In en, this message translates to:
+  /// **'Clinic data updated {time}'**
+  String clinicSyncLastSynced(String time);
+
+  /// No description provided for @clinicSyncNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Clinic data not downloaded yet'**
+  String get clinicSyncNever;
+
+  /// No description provided for @clinicSyncOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline — showing saved clinic data'**
+  String get clinicSyncOffline;
+
+  /// No description provided for @clinicSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the clinic records. Pull down to retry.'**
+  String get clinicSyncFailed;
+
+  /// No description provided for @clinicSyncNoClinic.
+  ///
+  /// In en, this message translates to:
+  /// **'No clinic is set on your worker profile, so only patients registered on this device can be shown.'**
+  String get clinicSyncNoClinic;
+
+  /// No description provided for @clinicSyncUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Clinic sync is unavailable in this build.'**
+  String get clinicSyncUnavailable;
+
+  /// No description provided for @clinicSyncRefreshHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull down to refresh'**
+  String get clinicSyncRefreshHint;
+
+  /// No description provided for @noPatientsForClinic.
+  ///
+  /// In en, this message translates to:
+  /// **'No patients at this clinic yet'**
+  String get noPatientsForClinic;
+
+  /// No description provided for @noPatientsForClinicSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The clinic records downloaded successfully and contain no patients. Register one, or pull down to check again.'**
+  String get noPatientsForClinicSubtitle;
+
+  /// No description provided for @clinicSyncedJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get clinicSyncedJustNow;
+
+  /// Relative form of the last-synced timestamp, same day.
+  ///
+  /// In en, this message translates to:
+  /// **'today at {time}'**
+  String clinicSyncedTodayAt(String time);
+
+  /// Relative form of the last-synced timestamp, previous day.
+  ///
+  /// In en, this message translates to:
+  /// **'yesterday at {time}'**
+  String clinicSyncedYesterdayAt(String time);
+
+  /// Relative form of the last-synced timestamp, older than yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'on {date}'**
+  String clinicSyncedOnDate(String date);
 
   /// No description provided for @logoutTooltip.
   ///

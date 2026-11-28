@@ -4,6 +4,7 @@ import 'package:mzansi_meds_reminder/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/router.dart';
+import '../../../core/sync/clinic_sync_controller.dart';
 import '../../../providers/session_provider.dart';
 import '../data/auth_repository.dart';
 import '../domain/auth_models.dart';
@@ -66,7 +67,7 @@ class _RegisterWorkerScreenState extends State<RegisterWorkerScreen> {
           staffNumber: _staffNumberCtrl.text,
           clinicName: _clinicNameCtrl.text.trim().isEmpty
               ? null
-              : _clinicNameCtrl.text,
+              : _clinicNameCtrl.text.trim(),
           pin: _pin,
         );
 
@@ -74,14 +75,22 @@ class _RegisterWorkerScreenState extends State<RegisterWorkerScreen> {
     setState(() => _saving = false);
 
     switch (result) {
-      case AuthSuccess(:final userId):
+      case AuthSuccess(
+            :final userId,
+            :final workerClinicName,
+            :final workerFullName,
+          ):
+        // Read back off the result rather than the text fields, so the session
+        // filters the patient list by the exact clinic name stored on the
+        // worker record.
         context.read<SessionProvider>().signInAsWorker(
           userId,
-          clinicName: _clinicNameCtrl.text.trim().isEmpty
-              ? null
-              : _clinicNameCtrl.text.trim(),
-          fullName: _fullNameCtrl.text.trim(),
+          clinicName: workerClinicName,
+          fullName: workerFullName,
         );
+        // A new worker at an existing clinic inherits that clinic's patients,
+        // so pull before the dashboard renders its first count.
+        context.read<ClinicSyncController>().start();
         context.go(AppRoutes.dashboard);
       case AuthFailure(:final message):
         _showSnack(message);

@@ -5,13 +5,51 @@ import 'package:provider/provider.dart';
 
 import '../../../providers/session_provider.dart';
 import '../data/adherence_repository.dart';
+import '../data/dose_window_monitor.dart';
 import '../data/patient_repository.dart';
 import '../domain/today_dose_item.dart';
 import '../widgets/dose_card.dart';
 import '../widgets/scaffold.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
+    // Close any windows that elapsed before this screen opened, and make sure
+    // the periodic check is running for this patient. Deferred to after the
+    // first frame so the dose list paints without waiting on the DB pass.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final patientId = context.read<SessionProvider>().currentPatientId;
+      if (patientId == null) return;
+      context.read<DoseWindowMonitor>().start(patientId);
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Timers are frozen while backgrounded, so windows that closed in the
+    // meantime are only caught on resume.
+    if (state == AppLifecycleState.resumed) {
+      context.read<DoseWindowMonitor>().checkNow();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,11 +87,18 @@ class HomeScreen extends StatelessWidget {
               final doses = dosesSnap.data ?? [];
 
               final total = doses.length;
-              final taken =
-                  doses.where((d) => d.status == DoseStatus.taken).length;
+              // Late counts as taken for progress, matching the risk engine.
+              final taken = doses
+                  .where((d) =>
+                      d.status == DoseStatus.taken ||
+                      d.status == DoseStatus.late)
+                  .length;
               final missed =
                   doses.where((d) => d.status == DoseStatus.missed).length;
-              final pending = total - taken - missed;
+              final skipped =
+                  doses.where((d) => d.status == DoseStatus.skipped).length;
+              final pending =
+                  doses.where((d) => d.status == DoseStatus.pending).length;
               final progress = total == 0 ? 0.0 : taken / total;
 
               return Container(
@@ -159,6 +204,14 @@ class HomeScreen extends StatelessWidget {
                               label: l10n.pending,
                               color: const Color(0xFFFFC107),
                             ),
+                            if (skipped > 0) ...[
+                              const SizedBox(width: 10),
+                              _CountBadge(
+                                count: skipped,
+                                label: l10n.skipped,
+                                color: const Color(0xFF757575),
+                              ),
+                            ],
                           ],
                         ),
 
@@ -187,7 +240,10 @@ class HomeScreen extends StatelessWidget {
                                     doseTime: dose.doseTime,
                                     status: dose.status,
                                     scheduledAt: dose.scheduledAt,
+                                    windowEnd: dose.windowEnd,
                                     loggedAt: dose.loggedAt,
+                                    // Withheld once the slot is logged or its
+                                    // window has shut.
                                     onTaken: dose.isLocked
                                         ? null
                                         : () {
@@ -199,20 +255,9 @@ class HomeScreen extends StatelessWidget {
                                                       dose.medicationId,
                                                   scheduledAt: dose.scheduledAt,
                                                   reminderId: dose.reminderId,
-                                                );
-                                          },
-                                    onMissed: dose.isLocked
-                                        ? null
-                                        : () {
-                                            context
-                                                .read<AdherenceRepository>()
-                                                .markDoseMissed(
-                                                  patientId: patientId,
-                                                  medicationId:
-                                                      dose.medicationId,
-                                                  scheduledAt: dose.scheduledAt,
-                                                  reminderId: dose.reminderId,
-                                                );
+                                                  graceMinutes:
+                                                      dose.graceMinutes,
+                                                    );
                                           },
                                   );
                                 },

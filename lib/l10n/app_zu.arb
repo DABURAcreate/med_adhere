@@ -160,8 +160,6 @@
   "summaryConditions": "Izifo",
   "summaryCaregiverPhone": "Inombolo Yocingo Lomnakekeli",
   "summaryFullName": "Igama Eligcwele",
-  "patientActivationCode": "Ikhodi Yokusebenzisa Komntu Ogulayo",
-  "activationCodeHint": "Nika umuntu ogulayo leli khodi ukuze asebenzise i-akhawunti yakhe",
   "copyCode": "Kopisha Ikhodi",
   "patientRegistered": "Umuntu Ogulayo Ubhalisiwe!",
   "patientRegisteredSuccess": "{name} ubhalisiwe ngempumelelo.",
@@ -170,7 +168,6 @@
   "registerPatientButton": "Bhalisa Umuntu Ogulayo",
   "conditionRequired": "Sicela ukhethe isifo esisodwa okungenani.",
   "registrationFailed": "Ukubhalisa kwehlulekile: {error}",
-  "codeCopied": "Ikhodi ikopishiwe ku-clipboard",
   "activationCodeCopied": "Ikhodi yokusebenzisa ikopishiwe",
 
   "patientNotFoundError": "Umuntu ogulayo akatholakali.",
@@ -319,11 +316,10 @@
   "navWorkerReports": "IMIBIKO",
   "navWorkerRegister": "BHALISA",
 
-  "scheduledLabel": "Amiselwe: ",
   "loggedAtLabel": "Irekhodi ngo: ",
   "takenButton": "ITHATHIWE",
-  "missedButton": "INGENZIWA",
-  "statusOverdue": "Isikhathi Sidlule",
+
+  "skipped": "Iyekiwe",
 
   "logoutTooltip": "Phuma"
 }

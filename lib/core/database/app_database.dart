@@ -1,12 +1,17 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+// kDefaultGraceMinutes is referenced by the generated part file: drift copies
+// a column's default expression verbatim, so the symbol must be in scope here.
+import '../utils/constants.dart';
 import 'daos/adherence_logs_dao.dart';
 import 'daos/medications_dao.dart';
+import 'daos/pending_deletions_dao.dart';
 import 'daos/patients_dao.dart';
 import 'daos/reminders_dao.dart';
 import 'tables/adherence_logs_table.dart';
 import 'tables/medications_table.dart';
+import 'tables/pending_deletions_table.dart';
 import 'tables/patients_table.dart';
 import 'tables/reminders_table.dart';
 
@@ -20,18 +25,24 @@ part 'app_database.g.dart';
 ///
 /// Schema version history:
 ///   v1 — initial schema: patients, medications, reminders, adherence_logs
+///   v6 — reminders.grace_minutes (per-dose grace window)
+///   v7 — pending_deletions (patient deletions awaiting remote cleanup)
+///   v8 — remote_id on patients, medications, reminders, adherence_logs
+///        (stable cross-device identity for sync)
 @DriftDatabase(
   tables: [
     Patients,
     Medications,
     Reminders,
     AdherenceLogs,
+    PendingDeletions,
   ],
   daos: [
     PatientsDao,
     MedicationsDao,
     RemindersDao,
     AdherenceLogsDao,
+    PendingDeletionsDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -46,7 +57,7 @@ class AppDatabase extends _$AppDatabase {
   // ─── Schema version ───────────────────────────────────────────────────────
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 8;
 
   // ─── Migrations ───────────────────────────────────────────────────────────
 
@@ -79,6 +90,25 @@ class AppDatabase extends _$AppDatabase {
       // v5: caregiver relationship label added to patients.
       if (from < 5) {
         await m.addColumn(patients, patients.caregiverRelationship);
+      }
+      // v6: per-reminder dose grace window. Existing rows take the column
+      // default (kDefaultGraceMinutes), so every dose keeps a window.
+      if (from < 6) {
+        await m.addColumn(reminders, reminders.graceMinutes);
+      }
+      // v7: queue of patient deletions awaiting Firestore cleanup.
+      if (from < 7) {
+        await m.createTable(pendingDeletions);
+      }
+      // v8: Firestore document id on every synced table. Existing rows are
+      // left null — SyncService backfills each one the first time it pushes
+      // or matches the row against an incoming document, so a device that
+      // upgrades keeps its data and gains cross-device identity gradually.
+      if (from < 8) {
+        await m.addColumn(patients, patients.remoteId);
+        await m.addColumn(medications, medications.remoteId);
+        await m.addColumn(reminders, reminders.remoteId);
+        await m.addColumn(adherenceLogs, adherenceLogs.remoteId);
       }
     },
     beforeOpen: (details) async {

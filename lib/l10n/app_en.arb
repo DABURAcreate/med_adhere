@@ -246,8 +246,6 @@
   "summaryConditions": "Conditions",
   "summaryCaregiverPhone": "Caregiver Phone",
   "summaryFullName": "Full Name",
-  "patientActivationCode": "Patient Activation Code",
-  "activationCodeHint": "Give this code to the patient to activate their account",
   "copyCode": "Copy Code",
   "patientRegistered": "Patient Registered!",
   "patientRegisteredSuccess": "{name} has been registered successfully.",
@@ -266,7 +264,6 @@
       "error": { "type": "String" }
     }
   },
-  "codeCopied": "Code copied to clipboard",
   "activationCodeCopied": "Activation code copied",
 
   "patientNotFoundError": "Patient not found.",
@@ -476,11 +473,113 @@
   "navWorkerReports": "REPORTS",
   "navWorkerRegister": "REGISTER",
 
-  "scheduledLabel": "Scheduled: ",
   "loggedAtLabel": "Logged at: ",
   "takenButton": "TAKEN",
-  "missedButton": "MISSED",
-  "statusOverdue": "Overdue",
+
+  "skipped": "Skipped",
+  "statusLate": "Late",
+  "statusClosingSoon": "Closing soon",
+
+  "doseWindowLabel": "Window: ",
+  "doseWindowRange": "{start} – {end}",
+  "@doseWindowRange": {
+    "description": "The time range a dose may still be taken in, e.g. 08:00 – 09:00.",
+    "placeholders": {
+      "start": { "type": "String", "example": "08:00" },
+      "end": { "type": "String", "example": "09:00" }
+    }
+  },
+
+  "windowClosed": "Window closed — marked missed automatically",
+  "windowClosedAt": "Window closed at {time} — marked missed automatically",
+  "@windowClosedAt": {
+    "description": "Explains why a missed dose card is read-only.",
+    "placeholders": {
+      "time": { "type": "String", "example": "09:00" }
+    }
+  },
+
+  "deletePatient": "Delete patient",
+  "deletePatientTitle": "Delete patient?",
+  "deletePatientWarning": "This permanently deletes {name} and their entire dose history — every medication, reminder and adherence record. This cannot be undone.",
+  "@deletePatientWarning": {
+    "description": "First-step warning in the delete-patient dialog.",
+    "placeholders": {
+      "name": { "type": "String", "example": "Sipho Dlamini" }
+    }
+  },
+  "deletePatientContinue": "Continue",
+  "deletePatientConfirmTitle": "Are you certain?",
+  "deletePatientConfirmWarning": "Tap Delete to remove {name} for good. Their adherence history cannot be recovered afterwards.",
+  "@deletePatientConfirmWarning": {
+    "description": "Second-step confirmation in the delete-patient dialog.",
+    "placeholders": {
+      "name": { "type": "String", "example": "Sipho Dlamini" }
+    }
+  },
+  "deletePatientConfirmAction": "Delete",
+  "patientDeleted": "{name} was deleted.",
+  "@patientDeleted": {
+    "description": "Snackbar shown after a patient is deleted and synced.",
+    "placeholders": {
+      "name": { "type": "String", "example": "Sipho Dlamini" }
+    }
+  },
+  "patientDeletedQueued": "{name} was deleted. Cloud records will be removed when you are back online.",
+  "@patientDeletedQueued": {
+    "description": "Snackbar shown when the deletion was queued for sync.",
+    "placeholders": {
+      "name": { "type": "String", "example": "Sipho Dlamini" }
+    }
+  },
+  "patientDeleteFailed": "Could not delete patient: {error}",
+  "@patientDeleteFailed": {
+    "description": "Snackbar shown when deletion failed.",
+    "placeholders": {
+      "error": { "type": "String", "example": "database locked" }
+    }
+  },
+  "deletePatientHint": "Long press a patient to delete",
+
+  "clinicSyncSyncing": "Updating clinic data…",
+  "clinicSyncLoadingPatients": "Loading your clinic's patients…",
+  "clinicSyncLastSynced": "Clinic data updated {time}",
+  "@clinicSyncLastSynced": {
+    "description": "Last-synced line on the worker dashboard and patient list.",
+    "placeholders": {
+      "time": { "type": "String", "example": "today at 14:05" }
+    }
+  },
+  "clinicSyncNever": "Clinic data not downloaded yet",
+  "clinicSyncOffline": "Offline — showing saved clinic data",
+  "clinicSyncFailed": "Could not reach the clinic records. Pull down to retry.",
+  "clinicSyncNoClinic": "No clinic is set on your worker profile, so only patients registered on this device can be shown.",
+  "clinicSyncUnavailable": "Clinic sync is unavailable in this build.",
+  "clinicSyncRefreshHint": "Pull down to refresh",
+  "noPatientsForClinic": "No patients at this clinic yet",
+  "noPatientsForClinicSubtitle": "The clinic records downloaded successfully and contain no patients. Register one, or pull down to check again.",
+  "clinicSyncedJustNow": "just now",
+  "clinicSyncedTodayAt": "today at {time}",
+  "@clinicSyncedTodayAt": {
+    "description": "Relative form of the last-synced timestamp, same day.",
+    "placeholders": {
+      "time": { "type": "String", "example": "14:05" }
+    }
+  },
+  "clinicSyncedYesterdayAt": "yesterday at {time}",
+  "@clinicSyncedYesterdayAt": {
+    "description": "Relative form of the last-synced timestamp, previous day.",
+    "placeholders": {
+      "time": { "type": "String", "example": "14:05" }
+    }
+  },
+  "clinicSyncedOnDate": "on {date}",
+  "@clinicSyncedOnDate": {
+    "description": "Relative form of the last-synced timestamp, older than yesterday.",
+    "placeholders": {
+      "date": { "type": "String", "example": "2026-11-24" }
+    }
+  },
 
   "logoutTooltip": "Logout"
 }

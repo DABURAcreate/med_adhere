@@ -4,10 +4,14 @@ import 'package:mzansi_meds_reminder/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/sync/clinic_sync_controller.dart';
 import '../../../providers/session_provider.dart';
 import '../../risk_assessment/domain/risk_model.dart';
 import '../data/dashboard_repository.dart';
+import '../../patient_management/data/patient_mgmt_repository.dart';
+import '../../patient_management/widgets/delete_patient_dialog.dart';
 import '../widgets/bottom_nav_bar.dart';
+import '../widgets/clinic_sync_status.dart';
 
 // ── Colour palette ────────────────────────────────────────────────────────────
 const kP1 = Color(0xFF6AA9CB);
@@ -22,6 +26,11 @@ const kCard = Color(0xFFFFFFFF);
 class _PatientVM {
   final int id;
   final String firstName;
+
+  /// Full name — the delete dialog names the patient in full, while the row
+  /// itself only shows the first name.
+  final String fullName;
+
   final String clinicCode;
   final RiskLevel risk;
   final double adherence;
@@ -30,6 +39,7 @@ class _PatientVM {
   const _PatientVM({
     required this.id,
     required this.firstName,
+    required this.fullName,
     required this.clinicCode,
     required this.risk,
     required this.adherence,
@@ -39,6 +49,7 @@ class _PatientVM {
   factory _PatientVM.from(Patient p) => _PatientVM(
         id: p.id,
         firstName: p.fullName.split(' ').first,
+        fullName: p.fullName,
         clinicCode: p.registrationCode,
         risk: RiskLevel.fromString(p.riskLevel),
         adherence: p.adherencePercentage30Days ?? 0.0,
@@ -74,6 +85,57 @@ class _PatientListScreenState extends State<PatientListScreen> {
   // Stream is kept stable so StreamBuilder doesn't re-subscribe on rebuild.
   late final Stream<List<Patient>> _patientStream;
   bool _streamInitialized = false;
+
+  // ── Delete ──────────────────────────────────────────────────────────────────
+
+  /// Confirms and deletes [p], then reports the outcome.
+  ///
+  /// No navigation is needed: the list is driven by a stream, so the row
+  /// disappears on its own once the patient row is gone.
+  Future<void> _confirmAndDelete(_PatientVM p) async {
+    final confirmed = await confirmDeletePatient(
+      context,
+      patientName: p.fullName,
+    );
+    if (!confirmed || !mounted) return;
+
+    final result =
+        await context.read<PatientMgmtRepository>().deletePatient(p.id);
+    if (!mounted) return;
+
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+
+    switch (result) {
+      case DeletionSuccess(:final remoteCleared):
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              remoteCleared
+                  ? l10n.patientDeleted(p.fullName)
+                  : l10n.patientDeletedQueued(p.fullName),
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      case DeletionFailure(:final message):
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(l10n.patientDeleteFailed(message)),
+            backgroundColor: const Color(0xFFB91C1C),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
+
+  // ── Clinic refresh ──────────────────────────────────────────────────────────
+
+  /// Pull-to-refresh. Runs a full cycle so the worker's own pending edits go
+  /// out as well as new clinic data coming in — a manual refresh is the one
+  /// moment they are explicitly asking for both.
+  Future<void> _refreshClinic() =>
+      context.read<ClinicSyncController>().refresh(fullSync: true);
 
   @override
   void didChangeDependencies() {
@@ -220,26 +282,47 @@ class _PatientListScreenState extends State<PatientListScreen> {
         children: [
           _buildSearchBar(),
           _buildFilterChips(),
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 10),
+            child: const Align(
+              alignment: Alignment.centerLeft,
+              child: ClinicSyncStatusLine(),
+            ),
+          ),
+          const ClinicSyncBanner(),
           StreamBuilder<List<Patient>>(
             stream: _patientStream,
             builder: (context, snap) {
               final patients = _applyFilters(snap.data ?? []);
+              // The local query settling is not the same as the clinic data
+              // having arrived: on a second device the stream resolves
+              // instantly with nothing in it. Keep the spinner up until the
+              // first pull has actually finished.
+              final waitingOnDb =
+                  snap.connectionState == ConnectionState.waiting;
+              final waitingOnClinic =
+                  context.watch<ClinicSyncController>().isFirstLoad;
+
               return Expanded(
                 child: Column(
                   children: [
                     _buildListHeader(context, patients.length),
                     Expanded(
-                      child: snap.connectionState == ConnectionState.waiting
-                          ? const Center(child: CircularProgressIndicator())
-                          : patients.isEmpty
-                              ? _buildEmptyState()
-                              : ListView.builder(
-                                  padding: const EdgeInsets.fromLTRB(
-                                      16, 8, 16, 24),
-                                  itemCount: patients.length,
-                                  itemBuilder: (_, i) =>
-                                      _buildPatientCard(patients[i]),
-                                ),
+                      child: RefreshIndicator(
+                        onRefresh: _refreshClinic,
+                        child: waitingOnDb || (patients.isEmpty && waitingOnClinic)
+                            ? _buildLoadingState()
+                            : patients.isEmpty
+                                ? _buildEmptyState()
+                                : ListView.builder(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        16, 8, 16, 24),
+                                    itemCount: patients.length,
+                                    itemBuilder: (_, i) =>
+                                        _buildPatientCard(patients[i]),
+                                  ),
+                      ),
                     ),
                   ],
                 ),
@@ -379,7 +462,21 @@ class _PatientListScreenState extends State<PatientListScreen> {
               fontWeight: FontWeight.w700,
               color: Colors.grey.shade600),
         ),
-        const Spacer(),
+        // Long press is otherwise invisible, so say it out loud.
+        if (count > 0) ...[
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              l10n.deletePatientHint,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.grey.shade500),
+            ),
+          ),
+        ] else
+          const Spacer(),
         GestureDetector(
           onTap: () => _showSortMenu(context),
           child: Container(
@@ -429,6 +526,10 @@ class _PatientListScreenState extends State<PatientListScreen> {
 
     return GestureDetector(
       onTap: () => context.push('/worker/patients/${p.clinicCode}'),
+      // Long press deletes, behind the same two-step confirmation the detail
+      // screen uses. Kept off a swipe so a stray horizontal drag while
+      // scrolling cannot start a destructive flow.
+      onLongPress: () => _confirmAndDelete(p),
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
@@ -589,12 +690,64 @@ class _PatientListScreenState extends State<PatientListScreen> {
     );
   }
 
+  // ── Loading state ────────────────────────────────────────────────────────────
+
+  /// Shown while the clinic is still being fetched. Scrollable so the refresh
+  /// gesture keeps working, and labelled so the worker knows a blank list is a
+  /// download in progress rather than an empty caseload.
+  Widget _buildLoadingState() {
+    final l10n = AppLocalizations.of(context)!;
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 60),
+      children: [
+        const Center(child: CircularProgressIndicator()),
+        const SizedBox(height: 18),
+        Text(
+          l10n.clinicSyncLoadingPatients,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              fontSize: 13, color: Colors.grey.shade600, height: 1.5),
+        ),
+      ],
+    );
+  }
+
   // ── Empty state ──────────────────────────────────────────────────────────────
   Widget _buildEmptyState() {
     final l10n = AppLocalizations.of(context)!;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
+    final sync = context.watch<ClinicSyncController>();
+    final filtering = _query.isNotEmpty || _filter != _FilterOption.all;
+
+    // Three different nothings, and the worker has to be able to tell them
+    // apart: a filter that matches nobody, a clinic that really has no
+    // patients, and a device that has not managed to download the clinic yet.
+    final (String title, String subtitle) = switch (sync.state) {
+      _ when filtering => (l10n.noPatientsFound, l10n.noPatientsFoundSubtitle),
+      ClinicSyncState.synced when sync.patientsFound == 0 => (
+          l10n.noPatientsForClinic,
+          l10n.noPatientsForClinicSubtitle,
+        ),
+      ClinicSyncState.offline => (
+          l10n.noPatientsFound,
+          l10n.clinicSyncOffline,
+        ),
+      ClinicSyncState.failed => (
+          l10n.noPatientsFound,
+          l10n.clinicSyncFailed,
+        ),
+      ClinicSyncState.noClinic => (
+          l10n.noPatientsFound,
+          l10n.clinicSyncNoClinic,
+        ),
+      _ => (l10n.noPatientsFound, l10n.noPatientsFoundSubtitle),
+    };
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 40),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -608,17 +761,27 @@ class _PatientListScreenState extends State<PatientListScreen> {
               child: Icon(Icons.person_search_rounded, size: 36, color: kP4),
             ),
             const SizedBox(height: 16),
-            Text(l10n.noPatientsFound,
+            Text(title,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     color: kP2)),
             const SizedBox(height: 6),
             Text(
-              l10n.noPatientsFoundSubtitle,
+              subtitle,
               textAlign: TextAlign.center,
               style: TextStyle(
                   fontSize: 13, color: Colors.grey.shade500, height: 1.5),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              l10n.clinicSyncRefreshHint,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey.shade400),
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
@@ -640,7 +803,8 @@ class _PatientListScreenState extends State<PatientListScreen> {
             ),
           ],
         ),
-      ),
+        ),
+      ],
     );
   }
 }

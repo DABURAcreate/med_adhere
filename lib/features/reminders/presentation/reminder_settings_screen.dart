@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/notifications/notification_service.dart';
+import '../../../core/utils/constants.dart';
 import '../../../providers/session_provider.dart';
 import '../../patient/data/patient_repository.dart';
 import '../data/reminder_repository.dart';
@@ -82,6 +83,7 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
                       dbId: r.id,
                       time: TimeOfDay(hour: h, minute: min),
                       enabled: r.isActive,
+                      graceMinutes: r.graceMinutes,
                     );
                   }).toList(),
           );
@@ -169,6 +171,7 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen> {
             patientId: Value(patientId),
             medicationId: Value(med.dbId),
             scheduledTime: Value(timeStr),
+            graceMinutes: Value(r.graceMinutes),
             isActive: Value(r.enabled),
             isSynced: const Value(false),
           ),
@@ -650,9 +653,14 @@ class _Reminder {
     required this.dbId,
     required this.time,
     required this.enabled,
+    this.graceMinutes = kDefaultGraceMinutes,
   });
 
   final int? dbId;
   TimeOfDay time;
   bool enabled;
+
+  /// Carried through so saving the schedule cannot silently reset a window
+  /// that was set to something other than the default.
+  final int graceMinutes;
 }

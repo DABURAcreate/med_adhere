@@ -7,11 +7,12 @@ import 'package:provider/provider.dart';
 import '../../../app/router.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/security/auth_service.dart';
-import '../../../core/sync/sync_service.dart';
+import '../../../core/sync/clinic_sync_controller.dart';
 import '../../../providers/session_provider.dart';
 import '../data/dashboard_repository.dart';
 import '../domain/clinic_stats_model.dart';
 import '../widgets/bottom_nav_bar.dart';
+import '../widgets/clinic_sync_status.dart';
 
 // ── Colour palette ──────────────────────────────────────────────────────────
 const kBlue1 = Color(0xFF1AA4EE);
@@ -30,8 +31,6 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int _navIndex = 0;
-  bool _syncing = false;
-  String _lastSynced = '—';
 
   // Streams initialised once so StreamBuilder doesn't re-subscribe on rebuild.
   late final Stream<ClinicStats> _statsStream;
@@ -68,21 +67,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await AuthService.clearSession();
     if (!mounted) return;
     context.read<SessionProvider>().signOut();
+    // Don't leave the next worker to sign in looking at this one's sync state.
+    context.read<ClinicSyncController>().reset();
     context.go(AppRoutes.login);
   }
 
-  void _triggerSync() {
-    setState(() => _syncing = true);
-    context.read<SyncService>().sync().then((_) {
-      if (!mounted) return;
-      setState(() {
-        _syncing = false;
-        _lastSynced = TimeOfDay.now().format(context);
-      });
-      // Reload trend data after sync brings in fresh Firestore data.
-      final clinicName = context.read<SessionProvider>().workerClinicName;
-      _loadTrend(context.read<DashboardRepository>(), clinicName: clinicName);
-    });
+  /// Pull-to-refresh, and the tap target on the sync pill.
+  ///
+  /// Runs a full cycle — the worker asking for a refresh wants their own
+  /// pending edits pushed as well as the clinic's data pulled.
+  Future<void> _triggerSync() async {
+    await context.read<ClinicSyncController>().refresh(fullSync: true);
+    if (!mounted) return;
+    // The trend is a one-shot aggregate, so it has to be recomputed once the
+    // pull has brought in new logs.
+    final clinicName = context.read<SessionProvider>().workerClinicName;
+    await _loadTrend(
+      context.read<DashboardRepository>(),
+      clinicName: clinicName,
+    );
   }
 
   // ── Helpers ──────────────────────────────────────────────────────────────
@@ -161,7 +164,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
         ),
         const SizedBox(width: 10),
-        Column(
+        // Expanded, not a bare Column followed by a Spacer. A Column sitting
+        // directly in a Row is handed unbounded width, so its text lays out at
+        // full length and runs off the end: with a long clinic name this
+        // overflowed by ~330px at 360px phone width. Bounding it lets the
+        // clinic label and sync line ellipsize instead.
+        Expanded(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -188,6 +197,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             Text(
               clinicLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11,
                 color: Colors.grey.shade500,
@@ -198,48 +209,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 3),
             GestureDetector(
               onTap: _triggerSync,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: _syncing
-                      ? kBlue1.withValues(alpha: 0.12)
-                      : Colors.green.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: _syncing ? kBlue1 : Colors.green.shade400,
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _syncing
-                        ? const SizedBox(
-                            width: 9,
-                            height: 9,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: kBlue1))
-                        : Icon(Icons.check_circle_outline,
-                            size: 10, color: Colors.green.shade600),
-                    const SizedBox(width: 4),
-                    Text(
-                      _syncing ? l10n.syncing : l10n.syncedAt(_lastSynced),
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                        color:
-                            _syncing ? kBlue1 : Colors.green.shade700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              // Says when the clinic data last arrived — which, on a device
+              // that did not register these patients, is what the numbers
+              // above are worth.
+              child: const ClinicSyncStatusLine(fontSize: 9),
             ),
           ],
+          ),
         ),
-        const Spacer(),
         PopupMenuButton<String>(
           onSelected: (value) {
             if (value == 'logout') _logout();
@@ -275,10 +252,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   // ── PHONE LAYOUT ─────────────────────────────────────────────────────────
   Widget _phoneLayout() => SafeArea(
-    child: ListView(
+    child: RefreshIndicator(
+      onRefresh: _triggerSync,
+      child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       children: [
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
+        const ClinicSyncBanner(),
+        const SizedBox(height: 8),
         _statsRow(),
         const SizedBox(height: 24),
         _actionRequired(),
@@ -286,6 +268,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _adherenceTrend(),
         const SizedBox(height: 16),
       ],
+      ),
     ),
   );
 
@@ -295,11 +278,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _sideNav(),
       Expanded(
         child: SafeArea(
-          child: ListView(
+          child: RefreshIndicator(
+            onRefresh: _triggerSync,
+            child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding:
                 const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
             children: [
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
+              const ClinicSyncBanner(),
+              const SizedBox(height: 12),
               _statsRowTablet(),
               const SizedBox(height: 28),
               Row(
@@ -312,6 +300,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 20),
             ],
+            ),
           ),
         ),
       ),
